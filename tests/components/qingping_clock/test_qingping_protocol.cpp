@@ -259,6 +259,73 @@ TEST(QingpingClockSound, BuildsTheRingtonePreviewFrame) {
   EXPECT_EQ(build_ringtone_preview_frame(3), (PreviewFrame{0x02, 0x04, 0x03}));
 }
 
+// Captured: the first and the last of the 6 packets answering 01 06, alarm 0 set to Sunday 20:09 and off
+static const std::vector<uint8_t> ALARMS_FIRST{0x11, 0x06, 0x00, 0x00, 0x14, 0x09, 0x40, 0x00, 0xff,
+                                               0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+static const std::vector<uint8_t> ALARMS_LAST{0x11, 0x06, 0x0f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+                                              0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+
+TEST(QingpingClockAlarms, ParsesTheCapturedPackets) {
+  AlarmTable table{};
+  size_t last = 0;
+  ASSERT_TRUE(parse_alarms_frame(ALARMS_FIRST.data(), ALARMS_FIRST.size(), &table, &last));
+  EXPECT_EQ(last, 2u);
+  EXPECT_FALSE(alarm_empty(table[0]));
+  EXPECT_EQ(table[0], (AlarmEntry{0x00, 20, 9, 0x40, 0x00}));
+  EXPECT_TRUE(alarm_empty(table[1]));
+
+  // The last packet starts at slot 15, the entries beyond slot 15 are ignored
+  ASSERT_TRUE(parse_alarms_frame(ALARMS_LAST.data(), ALARMS_LAST.size(), &table, &last));
+  EXPECT_EQ(last, 15u);
+  EXPECT_TRUE(alarm_empty(table[15]));
+}
+
+TEST(QingpingClockAlarms, IgnoresOtherFrames) {
+  AlarmTable table{};
+  size_t last = 0;
+  EXPECT_FALSE(parse_alarms_frame(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), &table, &last));
+  const std::vector<uint8_t> ack{0x04, 0xff, 0x05, 0x00, 0x00};
+  EXPECT_FALSE(parse_alarms_frame(ack.data(), ack.size(), &table, &last));
+}
+
+TEST(QingpingClockAlarms, BuildsTheCapturedAlarmFrames) {
+  // An empty slot starts as an alarm which is off, at 00:00, once
+  const AlarmEntry empty{0xff, 0xff, 0xff, 0xff, 0xff};
+  AlarmPatch patch;
+  patch.set(ALARM_HOUR, 0xFF, 20);
+  patch.set(ALARM_MINUTE, 0xFF, 9);
+  EXPECT_EQ(build_alarm_frame(0, apply_alarm_patch(empty, patch)),
+            (AlarmFrame{0x07, 0x05, 0x00, 0x00, 0x14, 0x09, 0x00, 0x00}));
+
+  // Sunday, then on
+  const AlarmEntry once{0x00, 20, 9, 0x00, 0x00};
+  AlarmPatch sunday;
+  sunday.set(ALARM_DAYS, 0x40, 0x40);
+  EXPECT_EQ(build_alarm_frame(0, apply_alarm_patch(once, sunday)),
+            (AlarmFrame{0x07, 0x05, 0x00, 0x00, 0x14, 0x09, 0x40, 0x00}));
+  AlarmPatch on;
+  on.set(ALARM_ENABLED, 0xFF, 1);
+  EXPECT_EQ(build_alarm_frame(0, apply_alarm_patch({0x00, 20, 9, 0x40, 0x00}, on)),
+            (AlarmFrame{0x07, 0x05, 0x00, 0x01, 0x14, 0x09, 0x40, 0x00}));
+}
+
+TEST(QingpingClockAlarms, ComparesTheWrittenChanges) {
+  AlarmPatch patch;
+  patch.set(ALARM_DAYS, 0x40, 0x40);
+  EXPECT_TRUE(alarm_matches({0x01, 20, 9, 0x41, 0x00}, patch));
+  EXPECT_FALSE(alarm_matches({0x01, 20, 9, 0x01, 0x00}, patch));
+  // An empty slot holds no changes
+  EXPECT_FALSE(alarm_matches({0xff, 0xff, 0xff, 0xff, 0xff}, patch));
+  EXPECT_TRUE(alarm_matches({0xff, 0xff, 0xff, 0xff, 0xff}, AlarmPatch{}));
+}
+
+TEST(QingpingClockAlarms, ChangesTheAlarmsOffFlagOnly) {
+  ConfigPatch patch;
+  patch.set(CONFIG_FLAGS, FLAG_ALARMS_OFF, FLAG_ALARMS_OFF);
+  const auto frame = build_config_frame(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), patch);
+  EXPECT_EQ(frame[CONFIG_FLAGS], 0x11);
+}
+
 TEST(QingpingClockFirmware, ParsesTheCapturedVersion) {
   const std::vector<uint8_t> frame{0x0b, 0x0d, 0x31, 0x2e, 0x30, 0x2e, 0x31, 0x5f, 0x30, 0x31, 0x33, 0x30};
   char version[FIRMWARE_VERSION_SIZE];

@@ -103,6 +103,28 @@ switch:
       name: "${name} night mode"
       default_start: "21:30"
       default_end: "06:15"
+    alarms:
+      name: "${name} alarms"
+    alarm_slots:
+      - slot: 0
+        enabled:
+          name: "${name} alarm 1"
+        snooze:
+          name: "${name} alarm 1 snooze"
+        monday:
+          name: "${name} alarm 1 monday"
+        tuesday:
+          name: "${name} alarm 1 tuesday"
+        wednesday:
+          name: "${name} alarm 1 wednesday"
+        thursday:
+          name: "${name} alarm 1 thursday"
+        friday:
+          name: "${name} alarm 1 friday"
+        saturday:
+          name: "${name} alarm 1 saturday"
+        sunday:
+          name: "${name} alarm 1 sunday"
 
 datetime:
   - platform: qingping_clock
@@ -111,3 +133,7 @@ datetime:
       name: "${name} night start"
     night_end:
       name: "${name} night end"
+    alarm_slots:
+      - slot: 0
+        time:
+          name: "${name} alarm 1 time"
