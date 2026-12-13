@@ -19,6 +19,7 @@ from .. import (
     CONFIG_PUBLISHER,
     QINGPING_CLOCK_COMPONENT_SCHEMA,
     alarm_slots_schema,
+    enable_alarms,
     qingping_clock_ns,
 )
 
@@ -78,7 +79,7 @@ async def to_code(config):
             cg.add(var.set_index(index))
             CONFIG_PUBLISHER.add(hub, parent_ref(var).on_config(CONFIG))
     if config.get(CONF_ALARM_SLOTS):
-        cg.add(hub.enable_alarms())
+        enable_alarms(hub, config[CONF_QINGPING_CLOCK_ID])
     for slot in config.get(CONF_ALARM_SLOTS, []):
         if CONF_TIME in slot:
             conf = slot[CONF_TIME]

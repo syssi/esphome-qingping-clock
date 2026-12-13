@@ -9,7 +9,7 @@
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "qingping_protocol.h"
 
-#include <memory>
+#include <new>
 #include <span>
 
 #ifdef USE_ESP32
@@ -33,6 +33,16 @@ enum class ClockState : uint8_t {
   VERIFYING_ALARMS,  // 01 06 sent again, the alarms must hold the written changes
   PREVIEWING,        // 02 04 <volume> sent, the ringtone plays
   WAITING_SENSORS,   // waiting for the first live sensor data before disconnecting
+};
+
+/// The alarms of a clock (about 400 bytes), in static storage which code generation emits only if an alarm entity
+/// is configured
+struct AlarmState {
+  AlarmTable table{};
+  /// Changes requested by the entities, not written yet
+  AlarmPatches pending{};
+  /// Changes of the running sync, given back to pending if the write fails
+  AlarmPatches writing{};
 };
 
 /// The steps of a sync after the authentication, in this order. A step not needed is skipped.
@@ -99,11 +109,9 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   void set_config_number(uint8_t index, uint8_t mask, uint8_t width, uint8_t multiplier, float value);
   /// Changes bits of an alarm entry: written with the next sync, like the settings
   void set_alarm_bits(size_t slot, size_t index, uint8_t bits, uint8_t value);
-  /// Reads and writes the alarms with every sync; called by code generation if an alarm entity is configured
-  void enable_alarms() {
-    if (this->alarms_ == nullptr)
-      this->alarms_ = make_unique<Alarms>();
-  }
+  /// Reads and writes the alarms with every sync. Code generation passes static storage for one AlarmState if an
+  /// alarm entity is configured.
+  void set_alarm_storage(std::span<AlarmState> storage) { this->alarms_ = new (storage.data()) AlarmState(); }
 #ifdef USE_QINGPING_CLOCK_ALARMS_PUBLISHER
   /// Called with all alarm slots whenever the alarms were read from the clock. Generated from the alarm entities.
   HUB_PUBLISHER(alarms, const AlarmTable &)
@@ -188,15 +196,8 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   /// UTC offset written by the running sync
   int32_t writing_offset_{0};
 
-  /// The alarms (about 400 bytes), allocated only if an alarm entity is configured
-  struct Alarms {
-    AlarmTable table{};
-    /// Changes requested by the entities, not written yet
-    AlarmPatches pending{};
-    /// Changes of the running sync, given back to pending if the write fails
-    AlarmPatches writing{};
-  };
-  std::unique_ptr<Alarms> alarms_;
+  /// Only set if an alarm entity is configured
+  AlarmState *alarms_{nullptr};
   size_t alarm_slot_{0};
   bool alarms_written_{false};
 

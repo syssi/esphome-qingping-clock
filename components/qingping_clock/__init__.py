@@ -1,9 +1,12 @@
+from dataclasses import dataclass, field
+
 from esphome import automation
 import esphome.codegen as cg
 from esphome.components import ble_client, time
 from esphome.components.const import CONF_SLOT
 import esphome.config_validation as cv
 from esphome.const import CONF_ID, CONF_TIME_ID, CONF_TIMEOUT
+from esphome.core import ID, core_data_accessor
 import esphome.final_validate as fv
 from esphome.helpers import fnv1_hash
 from esphome.types import ConfigType
@@ -113,6 +116,26 @@ ALARMS_PUBLISHER = cg.HubFunction(
     define="USE_QINGPING_CLOCK_ALARMS_PUBLISHER",
 )
 ALARMS = ALARMS_PUBLISHER.param("alarms")
+AlarmState = qingping_clock_ns.class_("AlarmState")
+
+
+@dataclass
+class QingpingClockData:
+    # Clocks which got the static storage of their alarms
+    alarm_storage: set[str] = field(default_factory=set)
+
+
+_get_data = core_data_accessor(DOMAIN, QingpingClockData)
+
+
+def enable_alarms(hub, hub_id: ID) -> None:
+    """Give the clock static storage for its alarms, once; called by every alarm platform"""
+    if hub_id.id in _get_data().alarm_storage:
+        return
+    _get_data().alarm_storage.add(hub_id.id)
+    cg.add(hub.set_alarm_storage(cg.static_storage(hub_id, AlarmState, 1)))
+
+
 # Byte 5 of the settings: display and alarm flags
 CONFIG_FLAGS = 5
 
