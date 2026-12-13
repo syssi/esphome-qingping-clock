@@ -56,6 +56,8 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   void set_pairing_timeout(uint32_t timeout) { this->pairing_timeout_ = timeout; }
   /// Whether time and timezone of the clock are set. Without, only the settings are read and written.
   void set_set_time(bool set_time) { this->set_time_ = set_time; }
+  /// How often a failed sync is retried, -1: forever
+  void set_max_retries(int32_t max_retries) { this->max_retries_ = max_retries; }
 
   SUB_SENSOR(temperature)
   SUB_SENSOR(humidity)
@@ -97,6 +99,8 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   } __attribute__((packed));
 
   void start_(bool pairing);
+  /// Starts a sync without resetting the retry counter
+  void sync_();
   bool find_handles_(esp_gatt_if_t gattc_if);
   void check_schedule_();
   void on_ready_();
@@ -133,6 +137,10 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   uint32_t preference_key_{0};
   uint32_t pairing_timeout_{120000};
   bool set_time_{true};
+  int32_t max_retries_{5};
+  uint32_t retry_count_{0};
+  /// The pending sync is a retry
+  bool retry_due_{false};
 
   Token token_{};
   bool token_from_yaml_{false};

@@ -69,6 +69,9 @@ qingping_clock:
     update_interval: 24h
     # Set time and timezone with every connection. With false only the settings are synced.
     set_time: true
+    # A failed sync (e.g. clock out of range) is retried every 5 minutes up to this many times, "forever" never
+    # gives up. The next sync of the update interval, a button or a change starts counting anew.
+    max_retries: 5
     # Optional: the token of an already paired clock (32 hex characters). Without it the pair button generates
     # a token and keeps it in flash.
     # token: "00112233445566778899aabbccddeeff"

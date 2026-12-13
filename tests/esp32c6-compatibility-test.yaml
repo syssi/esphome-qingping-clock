@@ -55,6 +55,7 @@ qingping_clock:
     update_interval: 24h
     timeout: 120s
     set_time: true
+    max_retries: 5
 
 button:
   - platform: qingping_clock
