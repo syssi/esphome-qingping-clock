@@ -791,20 +791,17 @@ void QingpingClock::finish_() {
   // Changes requested during the sync are written by the next one
   this->sync_pending_ = this->changes_pending_() && !this->changes_settling_;
 
+  // "Synced 2026-12-13 15:40 (UTC+01:00)", "Settings synced 2026-12-13 15:40" if the time was not touched
   char status[48];
   const auto now = this->time_->now();
-  if (!this->set_time_ && !now.is_valid()) {
-    snprintf(status, sizeof(status), "Settings synced");
-  } else if (!now.is_valid()) {
-    snprintf(status, sizeof(status), "Synced");
-  } else if (!this->set_time_) {
-    // The time of the clock was not touched
-    snprintf(status, sizeof(status), "Settings synced %04u-%02u-%02u %02u:%02u", now.year, now.month, now.day_of_month,
-             now.hour, now.minute);
-  } else {
-    snprintf(status, sizeof(status), "Synced %04u-%02u-%02u %02u:%02u (UTC%c%02" PRId32 ":%02" PRId32 ")", now.year,
-             now.month, now.day_of_month, now.hour, now.minute, offset < 0 ? '-' : '+', std::abs(offset) / 60,
-             std::abs(offset) % 60);
+  int pos = snprintf(status, sizeof(status), "%s", this->set_time_ ? "Synced" : "Settings synced");
+  if (now.is_valid()) {
+    pos += snprintf(status + pos, sizeof(status) - pos, " %04u-%02u-%02u %02u:%02u", now.year, now.month,
+                    now.day_of_month, now.hour, now.minute);
+    if (this->set_time_) {
+      snprintf(status + pos, sizeof(status) - pos, " (UTC%c%02" PRId32 ":%02" PRId32 ")", offset < 0 ? '-' : '+',
+               std::abs(offset) / 60, std::abs(offset) % 60);
+    }
   }
   ESP_LOGI(TAG, "%s", status);
   this->publish_status_(status);
