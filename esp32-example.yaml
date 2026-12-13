@@ -1,11 +1,13 @@
 substitutions:
   name: qingping-clock
+  friendly_name: Qingping Clock
   device_description: "Set time and timezone of a Qingping CGD1 Bluetooth alarm clock"
   external_components_source: github://syssi/esphome-qingping-clock@main
   mac_address: 58:2D:34:00:00:00
 
 esphome:
   name: ${name}
+  friendly_name: ${friendly_name}
   comment: ${device_description}
   min_version: 2026.11.0
 
@@ -70,109 +72,109 @@ button:
   - platform: qingping_clock
     qingping_clock_id: clock0
     sync:
-      name: "${name} sync time"
+      name: "sync time"
     pair:
-      name: "${name} pair"
+      name: "pair"
     preview_ringtone:
-      name: "${name} preview ringtone"
+      name: "preview ringtone"
 
 text_sensor:
   - platform: qingping_clock
     qingping_clock_id: clock0
     status:
-      name: "${name} status"
+      name: "status"
     firmware_version:
-      name: "${name} firmware version"
+      name: "firmware version"
     ringtone:
-      name: "${name} ringtone"
+      name: "ringtone"
 
 select:
   - platform: qingping_clock
     qingping_clock_id: clock0
     time_format:
-      name: "${name} time format"
+      name: "time format"
     temperature_unit:
-      name: "${name} temperature unit"
+      name: "temperature unit"
     language:
-      name: "${name} language"
+      name: "language"
     volume:
-      name: "${name} volume"
+      name: "volume"
 
 number:
   - platform: qingping_clock
     qingping_clock_id: clock0
     brightness_day:
-      name: "${name} brightness day"
+      name: "brightness day"
     brightness_night:
-      name: "${name} brightness night"
+      name: "brightness night"
     backlight_duration:
-      name: "${name} backlight duration"
+      name: "backlight duration"
     alarm_duration:
-      name: "${name} alarm duration"
+      name: "alarm duration"
 
 switch:
   - platform: qingping_clock
     qingping_clock_id: clock0
     night_mode:
-      name: "${name} night mode"
+      name: "night mode"
     alarms:
-      name: "${name} alarms"
+      name: "alarms"
     # The clock has 16 alarm slots (0-15): add up to 16 entries, each entity is optional
     alarm_slots:
       - slot: 0
         enabled:
-          name: "${name} alarm 1"
+          name: "alarm 1"
         snooze:
-          name: "${name} alarm 1 snooze"
+          name: "alarm 1 snooze"
         monday:
-          name: "${name} alarm 1 monday"
+          name: "alarm 1 monday"
         tuesday:
-          name: "${name} alarm 1 tuesday"
+          name: "alarm 1 tuesday"
         wednesday:
-          name: "${name} alarm 1 wednesday"
+          name: "alarm 1 wednesday"
         thursday:
-          name: "${name} alarm 1 thursday"
+          name: "alarm 1 thursday"
         friday:
-          name: "${name} alarm 1 friday"
+          name: "alarm 1 friday"
         saturday:
-          name: "${name} alarm 1 saturday"
+          name: "alarm 1 saturday"
         sunday:
-          name: "${name} alarm 1 sunday"
+          name: "alarm 1 sunday"
       - slot: 1
         enabled:
-          name: "${name} alarm 2"
+          name: "alarm 2"
         snooze:
-          name: "${name} alarm 2 snooze"
+          name: "alarm 2 snooze"
         monday:
-          name: "${name} alarm 2 monday"
+          name: "alarm 2 monday"
         tuesday:
-          name: "${name} alarm 2 tuesday"
+          name: "alarm 2 tuesday"
         wednesday:
-          name: "${name} alarm 2 wednesday"
+          name: "alarm 2 wednesday"
         thursday:
-          name: "${name} alarm 2 thursday"
+          name: "alarm 2 thursday"
         friday:
-          name: "${name} alarm 2 friday"
+          name: "alarm 2 friday"
         saturday:
-          name: "${name} alarm 2 saturday"
+          name: "alarm 2 saturday"
         sunday:
-          name: "${name} alarm 2 sunday"
+          name: "alarm 2 sunday"
 
 datetime:
   - platform: qingping_clock
     qingping_clock_id: clock0
     night_start:
-      name: "${name} night start"
+      name: "night start"
     night_end:
-      name: "${name} night end"
+      name: "night end"
     # Up to 16 alarm slots (0-15), use the same slots as for the switches
     alarm_slots:
       - slot: 0
         time:
-          name: "${name} alarm 1 time"
+          name: "alarm 1 time"
       - slot: 1
         time:
-          name: "${name} alarm 2 time"
+          name: "alarm 2 time"
 
 # Temperature and humidity are received with every sync only (daily by default). The passive xiaomi_cgd1 sensor
 # (https://esphome.io/components/sensor/xiaomi_ble/) is recommended instead: it receives temperature, humidity
@@ -181,6 +183,6 @@ sensor:
   - platform: qingping_clock
     qingping_clock_id: clock0
     temperature:
-      name: "${name} temperature"
+      name: "temperature"
     humidity:
-      name: "${name} humidity"
+      name: "humidity"
