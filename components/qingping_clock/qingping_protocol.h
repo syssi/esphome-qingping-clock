@@ -153,6 +153,9 @@ AlarmFrame build_alarm_frame(uint8_t slot, const AlarmEntry &entry);
 /// <humidity uint16 LE / 100>
 bool parse_sensor_frame(const uint8_t *data, size_t len, float *temperature, float *humidity);
 
+/// Parses the battery level (0x2A19 of the battery service 0x180F) in percent, false if invalid
+bool parse_battery_level(const uint8_t *data, size_t len, uint8_t *level);
+
 /// The name of a ringtone signature: one of the ringtones of the apps, "Custom" for the signatures of an own upload
 /// (clOwOck: de ad de ad, be ef be ef) or the signature in hex
 void ringtone_name(uint32_t signature, char *name, size_t size);
