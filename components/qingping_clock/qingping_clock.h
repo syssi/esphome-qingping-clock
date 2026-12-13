@@ -59,6 +59,8 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
 
   /// Changes bits of the settings: written with the next sync, which starts right away
   void set_config_bits(size_t index, uint8_t bits, uint8_t value);
+  /// Changes several bytes of the settings at once
+  void apply_config_patch(const ConfigPatch &patch);
   /// Called with the settings frame (13 02 ...) whenever the settings were read from the clock
   template<typename F> void add_on_config_callback(F &&callback) {
     this->config_callback_.add(std::forward<F>(callback));
@@ -106,6 +108,8 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   bool synced_offset_valid_{false};
   /// Changes requested by the entities, not written yet
   ConfigPatch pending_patch_;
+  /// Changes were made within the last CHANGE_DELAY_MS
+  bool changes_settling_{false};
   /// Changes of the running sync: the UTC offset and the pending changes at the time the settings were read
   ConfigPatch writing_patch_;
   /// User changes of writing_patch_, given back to pending_patch_ if the write fails

@@ -1,0 +1,28 @@
+#pragma once
+
+#include "../qingping_clock.h"
+#include "esphome/components/datetime/time_entity.h"
+#include "esphome/core/component.h"
+
+#ifdef USE_ESP32
+
+namespace esphome::qingping_clock {
+
+/// Start or end of the night window: hour and minute in two bytes of the settings
+class QingpingClockTime final : public datetime::TimeEntity, public Component {
+ public:
+  void set_parent(QingpingClock *parent) { this->parent_ = parent; }
+  void set_index(uint8_t index) { this->index_ = index; }
+  void setup() override;
+  void dump_config() override;
+
+ protected:
+  void control(const datetime::TimeCall &call) override;
+
+  QingpingClock *parent_{nullptr};
+  uint8_t index_{CONFIG_NIGHT_START};
+};
+
+}  // namespace esphome::qingping_clock
+
+#endif  // USE_ESP32

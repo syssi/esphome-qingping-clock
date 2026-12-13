@@ -33,6 +33,8 @@ static constexpr uint32_t PAIRING_RETRY_MS = 1000;
 static constexpr uint32_t RETRY_DELAY_MS = 5 * 60 * 1000;
 /// How often the UTC offset of the time source is compared with the one of the clock
 static constexpr uint32_t SCHEDULE_INTERVAL_MS = 10000;
+/// Changes of the settings are collected for this time and written at once (e.g. a time typed digit by digit)
+static constexpr uint32_t CHANGE_DELAY_MS = 2000;
 
 // Scheduler ids
 static constexpr uint32_t DEADLINE_ID = 0;
@@ -40,6 +42,7 @@ static constexpr uint32_t STEP_ID = 1;
 static constexpr uint32_t PAIRING_RETRY_ID = 2;
 static constexpr uint32_t RETRY_ID = 3;
 static constexpr uint32_t SCHEDULE_ID = 4;
+static constexpr uint32_t CHANGE_ID = 5;
 
 static int32_t current_offset_minutes() { return ESPTime::timezone_offset() / 60; }
 
@@ -122,13 +125,27 @@ void QingpingClock::pair() {
 }
 
 void QingpingClock::set_config_bits(size_t index, uint8_t bits, uint8_t value) {
-  this->pending_patch_.set(index, bits, value);
-  if (this->is_busy()) {
-    // Written by the next sync, which starts once the running one is finished
-    this->sync_pending_ = true;
-    return;
-  }
-  this->sync();
+  ConfigPatch patch;
+  patch.set(index, bits, value);
+  this->apply_config_patch(patch);
+}
+
+void QingpingClock::apply_config_patch(const ConfigPatch &patch) {
+  // The new changes take precedence over the pending ones
+  ConfigPatch merged = patch;
+  merged.merge_under(this->pending_patch_);
+  this->pending_patch_ = merged;
+  this->changes_settling_ = true;
+  // Restarted with every change, so changes in quick succession are written by one sync
+  this->set_timeout(CHANGE_ID, CHANGE_DELAY_MS, [this]() {
+    this->changes_settling_ = false;
+    if (this->is_busy()) {
+      // Written by the next sync, which starts once the running one is finished
+      this->sync_pending_ = true;
+      return;
+    }
+    this->sync();
+  });
 }
 
 void QingpingClock::start_(bool pairing) {
@@ -424,8 +441,11 @@ void QingpingClock::on_config_(const uint8_t *data, uint16_t len) {
 
 void QingpingClock::write_config_(const uint8_t *config, uint16_t len) {
   const int32_t offset = current_offset_minutes();
-  this->writing_changes_.merge_under(this->pending_patch_);
-  this->pending_patch_ = ConfigPatch{};
+  if (!this->changes_settling_) {
+    // Changes still being made are left for the next sync
+    this->writing_changes_.merge_under(this->pending_patch_);
+    this->pending_patch_ = ConfigPatch{};
+  }
   this->writing_patch_ = this->writing_changes_;
   this->writing_patch_.set_timezone(offset);
 
@@ -477,7 +497,7 @@ void QingpingClock::finish_() {
   this->cancel_timeout(PAIRING_RETRY_ID);
   this->stop_client_();
   // Changes requested during the sync are written by the next one
-  this->sync_pending_ = !this->pending_patch_.empty();
+  this->sync_pending_ = !this->pending_patch_.empty() && !this->changes_settling_;
 
   char status[48];
   const auto now = this->time_->now();

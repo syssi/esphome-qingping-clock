@@ -106,6 +106,31 @@ ConfigFrame build_config_frame(const uint8_t *config, size_t len, const ConfigPa
   return frame;
 }
 
+bool config_night_window(const uint8_t *config, size_t len, NightWindow *window) {
+  if (!is_config_frame(config, len))
+    return false;
+  window->start_hour = config[CONFIG_NIGHT_START];
+  window->start_minute = config[CONFIG_NIGHT_START + 1];
+  window->end_hour = config[CONFIG_NIGHT_END];
+  window->end_minute = config[CONFIG_NIGHT_END + 1];
+  return true;
+}
+
+bool night_window_enabled(const NightWindow &window) {
+  static constexpr int32_t MINUTES_PER_DAY = 24 * 60;
+  const int32_t start = window.start_hour * 60 + window.start_minute;
+  const int32_t end = window.end_hour * 60 + window.end_minute;
+  const int32_t length = ((end - start) % MINUTES_PER_DAY + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+  return length != 1;
+}
+
+void set_night_window(ConfigPatch *patch, const NightWindow &window) {
+  patch->set(CONFIG_NIGHT_START, 0xFF, window.start_hour);
+  patch->set(CONFIG_NIGHT_START + 1, 0xFF, window.start_minute);
+  patch->set(CONFIG_NIGHT_END, 0xFF, window.end_hour);
+  patch->set(CONFIG_NIGHT_END + 1, 0xFF, window.end_minute);
+}
+
 bool parse_firmware_frame(const uint8_t *data, size_t len, char *version, size_t version_size) {
   if (version_size == 0 || len < 3 || data[1] != FIRMWARE_COMMAND)
     return false;

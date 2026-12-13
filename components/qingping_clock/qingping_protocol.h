@@ -45,6 +45,8 @@ static constexpr size_t CONFIG_TIMEZONE_MAGNITUDE = 6;  // offset from UTC in 6 
 static constexpr size_t CONFIG_FLAGS = 5;               // see FLAG_*
 static constexpr size_t CONFIG_BACKLIGHT = 7;           // duration of the backlight in seconds
 static constexpr size_t CONFIG_BRIGHTNESS = 8;          // high nibble: day, low nibble: night, in 10 % steps
+static constexpr size_t CONFIG_NIGHT_START = 9;         // hour and minute the night brightness starts
+static constexpr size_t CONFIG_NIGHT_END = 11;          // hour and minute the night brightness ends
 static constexpr size_t CONFIG_TIMEZONE_SIGN = 13;      // 1: east of UTC (or UTC), 0: west of UTC
 
 // Bits of the flags byte (CONFIG_FLAGS)
@@ -93,6 +95,23 @@ bool config_matches(const uint8_t *config, size_t len, const ConfigPatch &patch)
 /// The settings frame to write (13 01 ...): the settings read from the clock with the patch applied. All other
 /// settings (alarm duration, ringtone, ...) are written back unchanged. A short frame is padded with 0xFF.
 ConfigFrame build_config_frame(const uint8_t *config, size_t len, const ConfigPatch &patch);
+
+/// A night window, start inclusive, end exclusive. The same start and end means the whole day.
+struct NightWindow {
+  uint8_t start_hour;
+  uint8_t start_minute;
+  uint8_t end_hour;
+  uint8_t end_minute;
+};
+/// The apps turn the night mode off with a window of one minute, the firmware has no on/off switch of its own
+static constexpr NightWindow NIGHT_MODE_OFF = {0, 0, 0, 1};
+
+/// The night window of the settings frame
+bool config_night_window(const uint8_t *config, size_t len, NightWindow *window);
+/// Whether the night window is in use: any window but one of a single minute
+bool night_window_enabled(const NightWindow &window);
+/// Changes the night window (bytes CONFIG_NIGHT_START to CONFIG_NIGHT_END + 1)
+void set_night_window(ConfigPatch *patch, const NightWindow &window);
 
 /// Parses the firmware version frame <length> 0d <ASCII>, e.g. 1.0.1_0130. The first byte counts the bytes which
 /// follow it. The version is null-terminated, padding (0x00, 0xFF) is stripped.
