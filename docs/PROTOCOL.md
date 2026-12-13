@@ -131,7 +131,7 @@ Captured example:
 |---|---|---|
 | 0-1 | `13 02` | Header (read) |
 | 2 | `01` | ◐ Volume (1-5) |
-| 3-4 | `58 02` | unknown, ignored on write |
+| 3-4 | `58 02` | ◐ Alarm duration in seconds, u16 little endian (1-5999, `58 02`: 600 s) |
 | 5 | `01` | ◐ Flags. Bit 0: language (0: Chinese, 1: English). Bit 1: 12h when set. Bit 2: °F when set. Bit 4: alarms off when set |
 | 6 | `0a` | ✔ **UTC offset magnitude in 6 minute steps** (`0a`: 60 min, `14`: 120 min) |
 | 7 | `0a` | ◐ Screen light duration in seconds |
@@ -140,7 +140,8 @@ Captured example:
 | 11-12 | `00 01` | ◐ Night mode end (hour, minute) |
 | 13 | `01` | ✔ **Sign of the UTC offset** (1: plus, 0: minus) |
 | 14 | `00` | ◐ Night mode on/off |
-| 15-19 | `ff 6e 70 b6 59` | unknown, ignored on write |
+| 15 | `ff` | reserved |
+| 16-19 | `6e 70 b6 59` | ◐ Ringtone signature (`6e 70 b6 59`: Lively Piano) |
 
 ### Write the settings `13 01` ✔
 
@@ -150,12 +151,12 @@ Captured example:
 ```
 
 1. Read the settings with `01 02`.
-2. Set byte 1 to `01`, the unknown bytes 3-4 and 15-19 to `ff` (like the Qingping app).
+2. Set byte 1 to `01` and keep all other bytes.
 3. Change the fields, e.g. byte 6 = `abs(offset_minutes) / 6` and byte 13 = `offset_minutes >= 0`.
 4. Write the 20 bytes, wait for the acknowledgement, read the settings again to verify.
 
-The clock reads back `58 02` and `ff 6e 70 b6 59` after writing `ff` to these bytes, so they are ignored. All other
-settings are kept. **The UTC offset applies immediately:** the display jumped one hour ahead when changing from +60 to
+An invalid alarm duration (`ff ff`) and ringtone (`ff ff ff ff`) are ignored: the clock kept `58 02` and `6e 70 b6 59`
+when the first version of this component wrote `ff` to these bytes. ✔ **The UTC offset applies immediately:** the display jumped one hour ahead when changing from +60 to
 +120 minutes and back when changing to +60 again.
 
 ◐ Offsets which are not a multiple of 6 minutes (e.g. +05:45) cannot be represented exactly.

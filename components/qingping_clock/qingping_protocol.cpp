@@ -67,10 +67,6 @@ ConfigFrame build_config_frame(const uint8_t *config, size_t len, int32_t offset
   memcpy(frame.data(), config, len < CONFIG_SIZE ? len : CONFIG_SIZE);
   frame[0] = CONFIG_PREFIX;
   frame[1] = CONFIG_WRITE;
-  frame[3] = 0xFF;
-  frame[4] = 0xFF;
-  for (size_t i = 15; i < CONFIG_SIZE; i++)
-    frame[i] = 0xFF;
   frame[CONFIG_TIMEZONE_MAGNITUDE] = timezone_magnitude(offset_minutes);
   frame[CONFIG_TIMEZONE_SIGN] = offset_minutes >= 0 ? 1 : 0;
   return frame;
