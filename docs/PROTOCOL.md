@@ -69,7 +69,7 @@ Byte 3 (`00`) is a fixed separator, the status is byte 4.
 | `02` | Invalid state | ◐ |
 | `04` | Parameter error | ◐ |
 | `05` | Token length is not 16 bytes (`11 01`) | ◐ |
-| `06` | Pairing mode required: the top button is not held (`11 01`) | ✔ |
+| `06` | Pairing mode required (`11 01`) | ✔ |
 | `07` | Flash write error | ◐ |
 | `08` | No token stored (`11 02`) | ✔ |
 | `09` | Busy (audio only) | ◐ |
@@ -85,8 +85,9 @@ Byte 3 (`00`) is a fixed separator, the status is byte 4.
 
 - The token is chosen by the client, e.g. 16 random bytes. It is not tied to the device, its MAC address or Mi Home.
 - The clock stores it in flash.
-- **Accepted only while the top button of the clock is held down.** A blinking Bluetooth icon is not enough: the
-  clock answered `06` until the button was held during the write.
+- **Accepted only in pairing mode:** press and hold the top button of the clock until the Bluetooth icon blinks. The
+  clock accepted the token within seconds while the icon was blinking. Outside of the pairing mode (or after a short
+  press) the clock answers `06`.
 - A clock which was only paired with Mi Home had no token stored (`08` on `11 02`).
 - ◐ `11 02` with the same token should follow immediately.
 - ◐ Whether `11 01` replaces an existing token is unknown.
@@ -172,8 +173,8 @@ settings are kept. **The UTC offset applies immediately:** the display jumped on
 ### Pairing (once) ✔
 
 1. Connect, enable the notifications of `0x0002` and `0x000C`.
-2. Write `11 01 <token>` while the **top button of the clock is held**. Expected: `04 ff 01 00 00`. On `06` repeat
-   every second until the button is held.
+2. Write `11 01 <token>` while the clock is in **pairing mode** (top button held until the Bluetooth icon blinks).
+   Expected: `04 ff 01 00 00`. On `06` repeat every second until the pairing mode is entered.
 3. Write `11 02 <token>`. Expected: `04 ff 02 00 00`.
 4. Keep the token.
 

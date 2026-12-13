@@ -17,7 +17,7 @@ enum class ClockState : uint8_t {
   IDLE,
   CONNECTING,        // waiting for the BLE client to connect and discover the services
   ENABLING_NOTIFY,   // enabling the notifications of the acknowledgement and settings characteristics
-  PAIRING,           // 11 01 <token> sent, repeated until the top button of the clock is held
+  PAIRING,           // 11 01 <token> sent, repeated until the clock is in pairing mode
   AUTHENTICATING,    // 11 02 <token> sent
   SETTING_TIME,      // 05 09 <timestamp> sent
   READING_CONFIG,    // 01 02 sent, waiting for the settings
@@ -52,7 +52,7 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
 
   /// Connects to the clock and sets time and timezone
   void sync();
-  /// Stores the token in the clock (the top button of the clock must be held), then sets time and timezone
+  /// Stores the token in the clock (the clock must be put into pairing mode), then sets time and timezone
   void pair();
   bool is_busy() const { return this->state_ != ClockState::IDLE; }
 

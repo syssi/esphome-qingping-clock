@@ -68,7 +68,8 @@ esphome run esp32-example.yaml
 The clock accepts commands only from a client which knows its token. The token is stored in the clock once:
 
 1. Press the **pair** button in Home Assistant.
-2. **Press and hold the top button of the clock** until the status reports `Synced ...` (a few seconds).
+2. **Press and hold the top button of the clock** until the Bluetooth icon blinks. The clock is paired within a few
+   seconds, the status reports `Synced ...`.
 
 The ESP32 generates a random token and keeps it in flash. If you prefer to keep the token in your YAML (to reflash
 or replace the ESP32 without pairing again), generate one with `openssl rand -hex 16` and configure it as `token`

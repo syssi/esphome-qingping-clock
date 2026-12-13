@@ -27,7 +27,7 @@ static constexpr uint16_t CHAR_CONFIG_READ = 0x000C;
 static constexpr uint32_t SYNC_TIMEOUT_MS = 60000;
 /// Timeout of a single request
 static constexpr uint32_t STEP_TIMEOUT_MS = 5000;
-/// The auth init is repeated until the top button of the clock is held
+/// The auth init is repeated until the clock is in pairing mode
 static constexpr uint32_t PAIRING_RETRY_MS = 1000;
 /// A failed sync is repeated after this delay
 static constexpr uint32_t RETRY_DELAY_MS = 5 * 60 * 1000;
@@ -97,7 +97,8 @@ void QingpingClock::check_schedule_() {
 
 void QingpingClock::sync() {
   if (!this->token_valid_) {
-    ESP_LOGW(TAG, "Not paired: press the pair button and hold the top button of the clock");
+    ESP_LOGW(TAG,
+             "Not paired: press the pair button and hold the top button of the clock until the Bluetooth icon blinks");
     this->publish_status_("Not paired");
     return;
   }
@@ -138,13 +139,13 @@ void QingpingClock::start_(bool pairing) {
     if (this->state_ == ClockState::CONNECTING) {
       this->fail_("Clock not found");
     } else if (this->state_ == ClockState::PAIRING) {
-      this->fail_("Top button of the clock not held");
+      this->fail_("Clock not in pairing mode");
     } else {
       this->fail_("Timed out");
     }
   });
   if (pairing) {
-    ESP_LOGI(TAG, "Pairing: hold the top button of the clock until it is paired");
+    ESP_LOGI(TAG, "Pairing: hold the top button of the clock until the Bluetooth icon blinks");
     this->publish_status_("Pairing: hold the top button of the clock");
   } else {
     ESP_LOGD(TAG, "Connecting");
@@ -298,7 +299,7 @@ void QingpingClock::on_ack_(uint8_t cmd, uint8_t status) {
 
   if (this->state_ == ClockState::PAIRING && cmd == CMD_AUTH_INIT) {
     if (status == STATUS_PAIRING_MODE_REQUIRED) {
-      // The top button of the clock is not held yet
+      // The clock is not in pairing mode yet
       this->set_timeout(PAIRING_RETRY_ID, PAIRING_RETRY_MS, [this]() {
         if (this->state_ == ClockState::PAIRING)
           this->send_auth_(CMD_AUTH_INIT);
