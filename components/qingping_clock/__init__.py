@@ -59,7 +59,6 @@ CONFIG_SCHEMA = (
             cv.Optional(
                 CONF_TIMEOUT, default="120s"
             ): cv.positive_time_period_milliseconds,
-            # Without, the time and the timezone of the clock are left alone and only the settings are synced
             cv.Optional(CONF_SET_TIME, default=True): cv.boolean,
         }
     )
