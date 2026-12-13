@@ -188,6 +188,9 @@ clock confirmed it.
 * **update_interval** (*Optional*, Time): How often the clock is synced. Defaults to `24h`. Changes of the UTC
   offset are applied within 10 seconds anyway.
 * **timeout** (*Optional*, Time): How long the pairing waits for the top button of the clock. Defaults to `120s`.
+* **set_time** (*Optional*, boolean): Whether the time and the timezone of the clock are set with every connection.
+  Defaults to `true`. With `false` the component only reads and writes the settings (brightness, night mode, ...)
+  and leaves the time of the clock alone, e.g. if the clock is set by the app.
 
 ### Actions
 

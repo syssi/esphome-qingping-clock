@@ -60,6 +60,8 @@ qingping_clock:
     time_id: sntp_time
     # The clock is synced after boot, whenever the UTC offset changes (daylight saving time) and every 24h.
     update_interval: 24h
+    # Set time and timezone with every connection. With false only the settings are synced.
+    set_time: true
     # Optional: the token of an already paired clock (32 hex characters). Without it the pair button generates
     # a token and keeps it in flash.
     # token: "00112233445566778899aabbccddeeff"

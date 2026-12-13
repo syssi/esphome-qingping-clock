@@ -14,6 +14,7 @@ MULTI_CONF = True
 
 CONF_QINGPING_CLOCK_ID = "qingping_clock_id"
 CONF_TOKEN = "token"
+CONF_SET_TIME = "set_time"
 
 TOKEN_SIZE = 16
 
@@ -58,6 +59,8 @@ CONFIG_SCHEMA = (
             cv.Optional(
                 CONF_TIMEOUT, default="120s"
             ): cv.positive_time_period_milliseconds,
+            # Without, the time and the timezone of the clock are left alone and only the settings are synced
+            cv.Optional(CONF_SET_TIME, default=True): cv.boolean,
         }
     )
     .extend(cv.polling_component_schema("24h"))
@@ -74,6 +77,7 @@ async def to_code(config: ConfigType) -> None:
     cg.add(var.set_time(time_))
     cg.add(var.set_preference_key(fnv1_hash(f"{DOMAIN}{config[CONF_ID].id}")))
     cg.add(var.set_pairing_timeout(config[CONF_TIMEOUT]))
+    cg.add(var.set_set_time(config[CONF_SET_TIME]))
 
     if CONF_TOKEN in config:
         token = bytes.fromhex(config[CONF_TOKEN])
