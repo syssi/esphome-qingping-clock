@@ -61,8 +61,8 @@ int32_t config_timezone_offset(const uint8_t *config, size_t len);
 /// Whether the settings frame already holds this UTC offset (in minutes, rounded down to 6 minute steps)
 bool config_has_timezone_offset(const uint8_t *config, size_t len, int32_t offset_minutes);
 
-/// The settings frame to write (13 01 ...): the settings read from the clock with another UTC offset. The bytes
-/// the clock does not evaluate (3-4, 15-19) are 0xFF, like the Qingping app writes them.
+/// The settings frame to write (13 01 ...): the settings read from the clock with another UTC offset. All other
+/// settings (alarm duration, ringtone, ...) are written back unchanged. A short frame is padded with 0xFF.
 ConfigFrame build_config_frame(const uint8_t *config, size_t len, int32_t offset_minutes);
 
 /// Human readable status of an acknowledgement
