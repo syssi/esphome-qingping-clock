@@ -701,7 +701,7 @@ void QingpingClock::write_config_(const uint8_t *config, uint16_t len) {
   }
   this->writing_patch_ = this->writing_changes_;
   if (this->set_time_)
-    this->writing_patch_.set_timezone(offset);
+    set_timezone(&this->writing_patch_, offset);
 
   if (config_matches(config, len, this->writing_patch_)) {
     this->writing_changes_ = ConfigPatch{};
