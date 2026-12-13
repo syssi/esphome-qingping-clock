@@ -440,8 +440,9 @@ void QingpingClock::write_config_(const uint8_t *config, uint16_t len) {
     ESP_LOGI(TAG, "Changing the UTC offset of the clock from %+" PRId32 " to %+" PRId32 " minutes", clock_offset,
              offset);
   }
-  if (!this->writing_changes_.empty())
+  if (!this->writing_changes_.empty()) {
     ESP_LOGI(TAG, "Writing the changed settings");
+  }
   this->state_ = ClockState::WRITING_CONFIG;
   const auto frame = build_config_frame(config, len, this->writing_patch_);
   this->write_(this->handle_config_write_, frame.data(), frame.size());
