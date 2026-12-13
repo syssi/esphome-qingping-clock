@@ -214,6 +214,13 @@ bool parse_sensor_frame(const uint8_t *data, size_t len, float *temperature, flo
   return true;
 }
 
+bool parse_battery_level(const uint8_t *data, size_t len, uint8_t *level) {
+  if (len < 1 || data[0] > 100)
+    return false;
+  *level = data[0];
+  return true;
+}
+
 struct Ringtone {
   uint32_t signature;
   const char *name;

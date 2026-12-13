@@ -19,6 +19,7 @@ enum class ClockState : uint8_t {
   ENABLING_NOTIFY,   // enabling the notifications of the acknowledgement and settings characteristics
   PAIRING,           // 11 01 <token> sent, repeated until the clock is in pairing mode
   AUTHENTICATING,    // 11 02 <token> sent
+  READING_BATTERY,   // battery level (0x2A19) requested
   READING_FIRMWARE,  // 01 0d sent, waiting for the firmware version
   SETTING_TIME,      // 05 09 <timestamp> sent
   READING_CONFIG,    // 01 02 sent, waiting for the settings
@@ -58,6 +59,7 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
 
   SUB_SENSOR(temperature)
   SUB_SENSOR(humidity)
+  SUB_SENSOR(battery_level)
   SUB_TEXT_SENSOR(status)
   SUB_TEXT_SENSOR(firmware_version)
   SUB_TEXT_SENSOR(ringtone)
@@ -102,6 +104,7 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   void on_config_(const uint8_t *data, uint16_t len);
   void send_auth_(uint8_t cmd);
   void on_authenticated_();
+  void read_firmware_();
   void send_time_();
   void request_config_(ClockState next);
   void write_config_(const uint8_t *config, uint16_t len);
@@ -167,6 +170,7 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   uint16_t handle_config_write_{0};
   uint16_t handle_config_read_{0};
   uint16_t handle_sensor_{0};
+  uint16_t handle_battery_{0};
   bool sensor_received_{false};
 };
 

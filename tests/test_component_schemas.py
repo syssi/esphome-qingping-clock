@@ -99,7 +99,11 @@ class TestConstants:
         }
 
     def test_sensors(self):
-        assert qingping_clock_sensor.SENSORS == ["temperature", "humidity"]
+        assert qingping_clock_sensor.SENSORS == [
+            "temperature",
+            "humidity",
+            "battery_level",
+        ]
 
     def test_text_sensors(self):
         assert qingping_clock_text_sensor.TEXT_SENSORS == [

@@ -147,3 +147,5 @@ sensor:
       name: "temperature"
     humidity:
       name: "humidity"
+    battery_level:
+      name: "battery level"
