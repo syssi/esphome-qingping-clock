@@ -217,6 +217,48 @@ TEST(QingpingClockNightMode, WritesTheWindowOnly) {
   EXPECT_TRUE(config_matches(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), patch));
 }
 
+TEST(QingpingClockSound, ReadsTheCapturedSoundSettings) {
+  uint32_t value = 0;
+  ASSERT_TRUE(config_field(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), CONFIG_VOLUME, 1, true, &value));
+  EXPECT_EQ(value, 1u);
+  // 58 02: 600 s
+  ASSERT_TRUE(config_field(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), CONFIG_ALARM_DURATION, 2, true, &value));
+  EXPECT_EQ(value, 600u);
+  // Lively Piano
+  ASSERT_TRUE(config_field(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), CONFIG_RINGTONE, 4, false, &value));
+  EXPECT_EQ(value, 0x6E70B659u);
+}
+
+TEST(QingpingClockSound, RejectsFieldsBeyondTheFrame) {
+  uint32_t value = 0;
+  EXPECT_FALSE(config_field(CONFIG_UTC_PLUS_1.data(), CONFIG_MIN_SIZE, CONFIG_RINGTONE, 4, false, &value));
+  EXPECT_FALSE(config_field(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), CONFIG_RINGTONE, 5, false, &value));
+}
+
+TEST(QingpingClockSound, WritesTheSoundSettings) {
+  ConfigPatch patch;
+  set_config_field(&patch, CONFIG_VOLUME, 1, true, 4);
+  set_config_field(&patch, CONFIG_ALARM_DURATION, 2, true, 5999);   // 6f 17
+  set_config_field(&patch, CONFIG_RINGTONE, 4, false, 0xEA2D4C02);  // Cuckoo
+  const auto frame = build_config_frame(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), patch);
+  EXPECT_EQ(frame, (ConfigFrame{0x13, 0x01, 0x04, 0x6f, 0x17, 0x01, 0x0a, 0x0a, 0x1a, 0x00,
+                                0x00, 0x00, 0x01, 0x01, 0x00, 0xff, 0xea, 0x2d, 0x4c, 0x02}));
+}
+
+TEST(QingpingClockSound, NamesTheRingtone) {
+  char name[24];
+  ringtone_name(0x6E70B659, name, sizeof(name));
+  EXPECT_STREQ(name, "Lively Piano");
+  ringtone_name(0xDEADDEAD, name, sizeof(name));
+  EXPECT_STREQ(name, "Custom");
+  ringtone_name(0x12345678, name, sizeof(name));
+  EXPECT_STREQ(name, "12345678");
+}
+
+TEST(QingpingClockSound, BuildsTheRingtonePreviewFrame) {
+  EXPECT_EQ(build_ringtone_preview_frame(3), (PreviewFrame{0x02, 0x04, 0x03}));
+}
+
 TEST(QingpingClockFirmware, ParsesTheCapturedVersion) {
   const std::vector<uint8_t> frame{0x0b, 0x0d, 0x31, 0x2e, 0x30, 0x2e, 0x31, 0x5f, 0x30, 0x31, 0x33, 0x30};
   char version[FIRMWARE_VERSION_SIZE];

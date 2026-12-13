@@ -11,6 +11,7 @@ namespace esphome::qingping_clock {
 enum class QingpingClockButtonType : uint8_t {
   SYNC,
   PAIR,
+  PREVIEW_RINGTONE,
 };
 
 class QingpingClockButton final : public button::Button, public Component {

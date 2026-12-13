@@ -76,6 +76,9 @@ Byte 3 (`00`) is a fixed separator, the status is byte 4.
 
 ## Commands
 
+The first byte of every command and answer is the number of bytes which follow it: `11 01 <16 bytes>` (17),
+`05 09 <4 bytes>` (5), `13 01 <18 bytes>` (19), `01 02` (1), `02 04 <volume>` (2).
+
 ### Pairing: store the token `11 01` ✔
 
 ```
@@ -130,8 +133,8 @@ Captured example:
 | Byte | Example | Meaning |
 |---|---|---|
 | 0-1 | `13 02` | Header (read) |
-| 2 | `01` | ◐ Volume (1-5) |
-| 3-4 | `58 02` | ◐ Alarm duration in seconds, u16 little endian (1-5999, `58 02`: 600 s) |
+| 2 | `01` | ✔ Volume (1-5) of the alarm and of the ringtone preview |
+| 3-4 | `58 02` | Alarm duration in seconds, u16 little endian (1-5999, `58 02`: 600 s). ✔ Written and read back, ◐ not verified with a ringing alarm |
 | 5 | `01` | Flags. ✔ Bit 0: language of the weekday (0: Chinese, e.g. 星期日, 1: English, e.g. `SUN`). ✔ Bit 1: 12 hour format when set (18:20 is shown as `06:20`, without AM/PM). ✔ Bit 2: °F when set. ◐ Bit 4: alarms off when set |
 | 6 | `0a` | ✔ **UTC offset magnitude in 6 minute steps** (`0a`: 60 min, `14`: 120 min) |
 | 7 | `0a` | ✔ Backlight duration in seconds after a tap (3, 10 and 30 s verified). Other projects allow 1-30 or 0-60 |
@@ -141,7 +144,7 @@ Captured example:
 | 13 | `01` | ✔ **Sign of the UTC offset** (1: plus, 0: minus) |
 | 14 | `00` | ◐ Night mode flag, the sources disagree on its meaning (ov1d1u: 1 = on, clOwOck: 1 = off). `00` on the test clock with the night mode off; the firmware applies the window regardless, so this component keeps the byte unchanged |
 | 15 | `ff` | reserved |
-| 16-19 | `6e 70 b6 59` | ◐ Ringtone signature (`6e 70 b6 59`: Lively Piano) |
+| 16-19 | `6e 70 b6 59` | ✔ Signature of the ringtone stored in the clock (`6e 70 b6 59`: Lively Piano). The clock stores a single ringtone, which the apps download and upload (see below). ✔ Writing the signature of another ringtone is acknowledged with `04 ff 01 00 00` but not taken over (tested with all 8 other ringtones of the apps) |
 
 ### Write the settings `13 01` ✔
 
@@ -175,6 +178,15 @@ The first byte counts the bytes which follow it. Captured answer of the test dev
 ```
 
 Works only after the authentication.
+
+### Play the ringtone `02 04` ✔
+
+```
+→ 0x000B:  02 04 <volume 1-5>
+```
+
+Plays the stored ringtone at the volume given, for a few seconds, and is acknowledged on `0x000C` with
+`04 ff 04 00 00`. There is no command to stop it. ◐ clOwOck sends `01 04` (without volume) to older firmware.
 
 ### Further commands (not tested) ◐
 

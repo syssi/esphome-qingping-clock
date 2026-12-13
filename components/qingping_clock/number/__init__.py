@@ -16,16 +16,23 @@ CODEOWNERS = ["@syssi"]
 CONF_BRIGHTNESS_DAY = "brightness_day"
 CONF_BRIGHTNESS_NIGHT = "brightness_night"
 CONF_BACKLIGHT_DURATION = "backlight_duration"
+CONF_ALARM_DURATION = "alarm_duration"
 
 QingpingClockNumber = qingping_clock_ns.class_(
     "QingpingClockNumber", number.Number, cg.Component
 )
 
-# Bit field of the settings: byte, mask, multiplier, min, max, step, unit, icon
+# Field of the settings: byte, mask (fields of one byte), multiplier, min, max, step, unit, icon
 NUMBERS = {
     CONF_BRIGHTNESS_DAY: (8, 0xF0, 10, 0, 100, 10, UNIT_PERCENT, "mdi:brightness-7"),
     CONF_BRIGHTNESS_NIGHT: (8, 0x0F, 10, 0, 100, 10, UNIT_PERCENT, "mdi:brightness-4"),
     CONF_BACKLIGHT_DURATION: (7, 0xFF, 1, 1, 60, 1, UNIT_SECOND, "mdi:timer-outline"),
+    CONF_ALARM_DURATION: (3, 0xFF, 1, 1, 5999, 1, UNIT_SECOND, "mdi:alarm"),
+}
+
+# Fields of several bytes, little endian
+WIDTHS = {
+    CONF_ALARM_DURATION: 2,
 }
 
 
@@ -66,3 +73,5 @@ async def to_code(config):
             await cg.register_component(var, conf)
             cg.add(var.set_parent(hub))
             cg.add(var.set_field(index, mask, mask_shift(mask), multiplier))
+            if key in WIDTHS:
+                cg.add(var.set_width(WIDTHS[key]))

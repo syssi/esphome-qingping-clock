@@ -23,7 +23,11 @@ class TestConstants:
         assert qingping_clock.CONF_QINGPING_CLOCK_ID == "qingping_clock_id"
 
     def test_buttons(self):
-        assert set(qingping_clock_button.BUTTONS) == {"sync", "pair"}
+        assert set(qingping_clock_button.BUTTONS) == {
+            "sync",
+            "pair",
+            "preview_ringtone",
+        }
 
     def test_selects(self):
         assert set(qingping_clock_select.FLAG_SELECTS) == {
@@ -31,6 +35,15 @@ class TestConstants:
             "temperature_unit",
             "language",
         }
+
+    def test_value_selects(self):
+        assert set(qingping_clock_select.VALUE_SELECTS) == {"volume"}
+        for index, width, pairs, _ in qingping_clock_select.VALUE_SELECTS.values():
+            assert index >= 2
+            assert index + width <= 20
+            values = [value for _, value in pairs]
+            assert len(set(values)) == len(values)
+            assert all(0 <= value < (1 << (8 * width)) for value in values)
 
     def test_flag_selects_have_two_options(self):
         flags = [flag for flag, _, _ in qingping_clock_select.FLAG_SELECTS.values()]
@@ -43,21 +56,19 @@ class TestConstants:
             "brightness_day",
             "brightness_night",
             "backlight_duration",
+            "alarm_duration",
         }
 
     def test_number_ranges_fit_into_their_bit_field(self):
-        for (
-            index,
-            mask,
-            multiplier,
-            min_value,
-            max_value,
-            step,
-            _,
-            _,
-        ) in qingping_clock_number.NUMBERS.values():
-            assert 2 <= index < 20
-            field_max = mask >> qingping_clock_number.mask_shift(mask)
+        for key, number in qingping_clock_number.NUMBERS.items():
+            index, mask, multiplier, min_value, max_value, step, _, _ = number
+            width = qingping_clock_number.WIDTHS.get(key, 1)
+            assert index >= 2
+            assert index + width <= 20
+            if width == 1:
+                field_max = mask >> qingping_clock_number.mask_shift(mask)
+            else:
+                field_max = (1 << (8 * width)) - 1
             assert 0 <= min_value <= max_value
             assert max_value // multiplier <= field_max
             assert step % multiplier == 0
@@ -79,7 +90,11 @@ class TestConstants:
         }
 
     def test_text_sensors(self):
-        assert qingping_clock_text_sensor.TEXT_SENSORS == ["status", "firmware_version"]
+        assert qingping_clock_text_sensor.TEXT_SENSORS == [
+            "status",
+            "firmware_version",
+            "ringtone",
+        ]
 
 
 class TestTokenValidation:
