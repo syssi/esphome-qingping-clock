@@ -112,6 +112,8 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   void send_time_();
   void request_config_(ClockState next);
   void write_config_(const uint8_t *config, uint16_t len);
+  /// The changes and the UTC offset written by the running sync
+  ConfigPatch writing_patch_() const;
   void on_config_done_();
   void schedule_changes_();
   bool changes_pending_() const;
@@ -159,10 +161,11 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   bool changes_settling_{false};
   bool preview_pending_{false};
   uint8_t volume_{0};
-  /// Changes of the running sync: the UTC offset and the pending changes at the time the settings were read
-  ConfigPatch writing_patch_;
-  /// User changes of writing_patch_, given back to pending_patch_ if the write fails
+  /// Changes of the running sync: taken from pending_patch_ when the settings were read, given back if the write
+  /// fails
   ConfigPatch writing_changes_;
+  /// UTC offset written by the running sync
+  int32_t writing_offset_{0};
   CallbackManager<void(const uint8_t *, size_t)> config_callback_;
 
   bool alarms_used_{false};
