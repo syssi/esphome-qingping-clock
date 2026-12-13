@@ -6,6 +6,8 @@ import esphome.config_validation as cv
 from esphome.const import ENTITY_CATEGORY_CONFIG
 
 from .. import (
+    ALARMS,
+    ALARMS_PUBLISHER,
     CONF_ALARM_SLOTS,
     CONF_QINGPING_CLOCK_ID,
     CONF_SLOT,
@@ -37,9 +39,6 @@ QingpingClockNightModeSwitch = qingping_clock_ns.class_(
     "QingpingClockNightModeSwitch", switch.Switch
 )
 
-QingpingClockAlarmSwitch = qingping_clock_ns.class_(
-    "QingpingClockAlarmSwitch", switch.Switch, cg.Component
-)
 
 SWITCHES = [CONF_NIGHT_MODE, CONF_ALARMS]
 
@@ -66,11 +65,11 @@ ALARM_SWITCHES = {
 
 def alarm_switch_schema(icon):
     return switch.switch_schema(
-        QingpingClockAlarmSwitch,
+        switch.ApplySwitch,
         icon=icon,
         block_inverted=True,
         default_restore_mode="DISABLED",
-    ).extend(cv.COMPONENT_SCHEMA)
+    )
 
 
 def minutes(value):
@@ -147,11 +146,22 @@ async def to_code(config):
             f"({CONFIG}[{CONFIG_FLAGS}] & {FLAG_ALARMS_OFF:#04x}) == 0"
         )
         CONFIG_PUBLISHER.add(hub, parent_ref(alarms).publish_state(on))
-    for slot in config.get(CONF_ALARM_SLOTS, []):
+    if config.get(CONF_ALARM_SLOTS):
+        cg.add(hub.enable_alarms())
+    for slot_config in config.get(CONF_ALARM_SLOTS, []):
+        slot = slot_config[CONF_SLOT]
+        slot_switches = switch.sub_switches(slot_config, parent=hub)
         for key, (index, mask, value, _) in ALARM_SWITCHES.items():
-            if key in slot:
-                conf = slot[key]
-                var = await switch.new_switch(conf)
-                await cg.register_component(var, conf)
-                cg.add(var.set_parent(hub))
-                cg.add(var.set_field(slot[CONF_SLOT], index, mask, value))
+            # On if the byte of the entry holds value within mask, off for an empty slot. The state is published
+            # once the clock confirmed a change, by the alarms read afterwards.
+            var = await slot_switches(
+                key,
+                None,
+                apply=f"set_alarm_bits({slot}, {index}, {mask:#04x}, state ? {value:#04x} : 0)",
+            )
+            if var is not None:
+                entry = f"{ALARMS}[{slot}]"
+                on = cg.RawExpression(
+                    f"!qingping_clock::alarm_empty({entry}) && ({entry}[{index}] & {mask:#04x}) == {value:#04x}"
+                )
+                ALARMS_PUBLISHER.add(hub, parent_ref(var).publish_state(on))

@@ -106,6 +106,15 @@ CONFIG_PUBLISHER = cg.HubFunction(
     define="USE_QINGPING_CLOCK_CONFIG_PUBLISHER",
 )
 CONFIG = CONFIG_PUBLISHER.param("config")
+# Publishes the alarm entities from the 16 alarm slots read from the clock
+AlarmTable = qingping_clock_ns.class_("AlarmTable")
+ALARMS_PUBLISHER = cg.HubFunction(
+    "alarms",
+    cg.void,
+    [(AlarmTable.const_ref(), "alarms")],
+    define="USE_QINGPING_CLOCK_ALARMS_PUBLISHER",
+)
+ALARMS = ALARMS_PUBLISHER.param("alarms")
 # Byte 5 of the settings: display and alarm flags
 CONFIG_FLAGS = 5
 

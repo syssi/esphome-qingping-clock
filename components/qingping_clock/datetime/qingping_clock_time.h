@@ -24,12 +24,12 @@ class QingpingClockTime final : public datetime::TimeEntity {
 };
 
 /// The time of an alarm slot. No state for an empty slot.
-class QingpingClockAlarmTime final : public datetime::TimeEntity, public Component {
+class QingpingClockAlarmTime final : public datetime::TimeEntity {
  public:
   void set_parent(QingpingClock *parent) { this->parent_ = parent; }
   void set_slot(uint8_t slot) { this->slot_ = slot; }
-  void setup() override;
-  void dump_config() override;
+  /// Publishes the time of the slot; an empty slot has no time
+  void on_alarms(const AlarmTable &alarms);
 
  protected:
   void control(const datetime::TimeCall &call) override;

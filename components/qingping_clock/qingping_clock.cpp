@@ -656,7 +656,10 @@ void QingpingClock::on_alarms_frame_(const uint8_t *data, uint16_t len) {
 }
 
 void QingpingClock::on_alarms_read_() {
-  this->alarms_callback_.call(this->alarms_->table);
+#ifdef USE_QINGPING_CLOCK_ALARMS_PUBLISHER
+  if (this->alarms_publisher_ != nullptr)
+    this->alarms_publisher_(this->alarms_->table);
+#endif
 
   if (this->state_ == ClockState::READING_ALARMS) {
     if (!this->changes_settling_) {
