@@ -10,6 +10,8 @@ from esphome.const import (
 )
 
 from .. import (
+    ALARMS,
+    ALARMS_PUBLISHER,
     CONF_ALARM_SLOTS,
     CONF_QINGPING_CLOCK_ID,
     CONF_SLOT,
@@ -29,7 +31,7 @@ CONF_NIGHT_END = "night_end"
 
 QingpingClockTime = qingping_clock_ns.class_("QingpingClockTime", datetime.TimeEntity)
 QingpingClockAlarmTime = qingping_clock_ns.class_(
-    "QingpingClockAlarmTime", datetime.TimeEntity, cg.Component
+    "QingpingClockAlarmTime", datetime.TimeEntity
 )
 
 ICON_ALARM = "mdi:alarm"
@@ -42,7 +44,7 @@ TIMES = {
 
 
 def time_schema(icon, class_=QingpingClockTime, entity_category=ENTITY_CATEGORY_CONFIG):
-    schema = datetime.time_schema(class_).extend(
+    return datetime.time_schema(class_).extend(
         {
             cv.Optional(CONF_ICON, default=icon): cv.icon,
             cv.Optional(
@@ -50,10 +52,6 @@ def time_schema(icon, class_=QingpingClockTime, entity_category=ENTITY_CATEGORY_
             ): cv.entity_category,
         }
     )
-    # The times of the settings get their state from the hub, the alarm times are still components
-    if class_ is QingpingClockTime:
-        return schema
-    return schema.extend(cv.COMPONENT_SCHEMA)
 
 
 CONFIG_SCHEMA = QINGPING_CLOCK_COMPONENT_SCHEMA.extend(
@@ -79,10 +77,12 @@ async def to_code(config):
             cg.add(var.set_parent(hub))
             cg.add(var.set_index(index))
             CONFIG_PUBLISHER.add(hub, parent_ref(var).on_config(CONFIG))
+    if config.get(CONF_ALARM_SLOTS):
+        cg.add(hub.enable_alarms())
     for slot in config.get(CONF_ALARM_SLOTS, []):
         if CONF_TIME in slot:
             conf = slot[CONF_TIME]
             var = await datetime.new_datetime(conf)
-            await cg.register_component(var, conf)
             cg.add(var.set_parent(hub))
             cg.add(var.set_slot(slot[CONF_SLOT]))
+            ALARMS_PUBLISHER.add(hub, parent_ref(var).on_alarms(ALARMS))

@@ -1,11 +1,8 @@
 #include "qingping_clock_time.h"
-#include "esphome/core/log.h"
 
 #ifdef USE_ESP32
 
 namespace esphome::qingping_clock {
-
-ESPHOME_LOG_TAG(TAG, "qingping_clock.datetime");
 
 void QingpingClockTime::on_config(std::span<const uint8_t> config) {
   this->hour_ = config[this->index_];
@@ -22,21 +19,14 @@ void QingpingClockTime::control(const datetime::TimeCall &call) {
   this->parent_->apply_config_patch(patch);
 }
 
-void QingpingClockAlarmTime::setup() {
-  this->parent_->add_on_alarms_callback([this](const AlarmTable &alarms) {
-    const auto &entry = alarms[this->slot_];
-    if (alarm_empty(entry))
-      return;
-    this->hour_ = entry[ALARM_HOUR];
-    this->minute_ = entry[ALARM_MINUTE];
-    this->second_ = 0;
-    this->publish_state();
-  });
-}
-
-void QingpingClockAlarmTime::dump_config() {
-  LOG_DATETIME_TIME("", "Qingping clock alarm time", this);
-  ESP_LOGCONFIG(TAG, "  Slot: %u", this->slot_);
+void QingpingClockAlarmTime::on_alarms(const AlarmTable &alarms) {
+  const auto &entry = alarms[this->slot_];
+  if (alarm_empty(entry))
+    return;
+  this->hour_ = entry[ALARM_HOUR];
+  this->minute_ = entry[ALARM_MINUTE];
+  this->second_ = 0;
+  this->publish_state();
 }
 
 void QingpingClockAlarmTime::control(const datetime::TimeCall &call) {

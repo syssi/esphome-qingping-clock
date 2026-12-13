@@ -99,13 +99,15 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   void set_config_number(uint8_t index, uint8_t mask, uint8_t width, uint8_t multiplier, float value);
   /// Changes bits of an alarm entry: written with the next sync, like the settings
   void set_alarm_bits(size_t slot, size_t index, uint8_t bits, uint8_t value);
-  /// Called with all alarm slots whenever the alarms were read from the clock. The alarms are read only if a
-  /// callback is registered.
-  template<typename F> void add_on_alarms_callback(F &&callback) {
+  /// Reads and writes the alarms with every sync; called by code generation if an alarm entity is configured
+  void enable_alarms() {
     if (this->alarms_ == nullptr)
       this->alarms_ = make_unique<Alarms>();
-    this->alarms_callback_.add(std::forward<F>(callback));
   }
+#ifdef USE_QINGPING_CLOCK_ALARMS_PUBLISHER
+  /// Called with all alarm slots whenever the alarms were read from the clock. Generated from the alarm entities.
+  HUB_PUBLISHER(alarms, const AlarmTable &)
+#endif
 
 #ifdef USE_QINGPING_CLOCK_CONFIG_PUBLISHER
   /// Called with the settings frame (13 02 ...) whenever the settings were read from the clock. Generated from the
@@ -197,7 +199,6 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   std::unique_ptr<Alarms> alarms_;
   size_t alarm_slot_{0};
   bool alarms_written_{false};
-  CallbackManager<void(const AlarmTable &)> alarms_callback_;
 
   uint16_t handle_command_{0};
   uint16_t handle_ack_{0};

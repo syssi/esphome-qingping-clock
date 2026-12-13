@@ -27,29 +27,6 @@ class QingpingClockNightModeSwitch final : public switch_::Switch {
   NightWindow window_{22, 0, 7, 0};
 };
 
-/// A part of an alarm: on if the byte of the entry holds value within mask. Off for an empty slot.
-class QingpingClockAlarmSwitch final : public switch_::Switch, public Component {
- public:
-  void set_parent(QingpingClock *parent) { this->parent_ = parent; }
-  void set_field(uint8_t slot, uint8_t index, uint8_t mask, uint8_t value) {
-    this->slot_ = slot;
-    this->index_ = index;
-    this->mask_ = mask;
-    this->value_ = value;
-  }
-  void setup() override;
-  void dump_config() override;
-
- protected:
-  void write_state(bool state) override;
-
-  QingpingClock *parent_{nullptr};
-  uint8_t slot_{0};
-  uint8_t index_{ALARM_ENABLED};
-  uint8_t mask_{0xFF};
-  uint8_t value_{1};
-};
-
 }  // namespace esphome::qingping_clock
 
 #endif  // USE_ESP32
