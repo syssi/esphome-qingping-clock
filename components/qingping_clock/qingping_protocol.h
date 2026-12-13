@@ -68,20 +68,57 @@ using AuthFrame = std::array<uint8_t, AUTH_FRAME_SIZE>;
 using TimeFrame = std::array<uint8_t, TIME_FRAME_SIZE>;
 using ConfigFrame = std::array<uint8_t, CONFIG_SIZE>;
 
-/// Changes of single bits of the settings. The settings are read from the clock, the patch is applied and the
-/// result is written back, so all bits outside of the mask keep the value of the clock.
-struct ConfigPatch {
-  ConfigFrame mask{};
-  ConfigFrame value{};
+/// Changes of single bits of a block of N bytes. The block is read from the clock, the patch is applied and the
+/// result is written back, so all bits outside of the mask keep the value of the clock. Bytes below FIRST (a frame
+/// header) are never changed.
+template<size_t N, size_t FIRST = 0> struct BytePatch {
+  std::array<uint8_t, N> mask{};
+  std::array<uint8_t, N> value{};
 
   /// Sets the bits of mask in byte index to the bits of value
-  void set(size_t index, uint8_t bits, uint8_t bits_value);
-  /// Sets the UTC offset (bytes CONFIG_TIMEZONE_MAGNITUDE and CONFIG_TIMEZONE_SIGN)
-  void set_timezone(int32_t offset_minutes);
+  void set(size_t index, uint8_t bits, uint8_t bits_value) {
+    if (index < FIRST || index >= N)
+      return;
+    this->mask[index] |= bits;
+    this->value[index] = (this->value[index] & ~bits) | (bits_value & bits);
+  }
   /// Takes over the bits of other which this patch does not change itself
-  void merge_under(const ConfigPatch &other);
-  bool empty() const;
+  void merge_under(const BytePatch &other) {
+    for (size_t i = 0; i < N; i++) {
+      const uint8_t bits = other.mask[i] & ~this->mask[i];
+      this->mask[i] |= bits;
+      this->value[i] |= other.value[i] & bits;
+    }
+  }
+  bool empty() const {
+    for (uint8_t bits : this->mask) {
+      if (bits != 0)
+        return false;
+    }
+    return true;
+  }
+  /// Replaces the changed bits of the first N bytes
+  void apply(uint8_t *bytes) const {
+    for (size_t i = 0; i < N; i++)
+      bytes[i] = (bytes[i] & ~this->mask[i]) | (this->value[i] & this->mask[i]);
+  }
+  /// Whether all changed bits hold their value already. A changed byte beyond len does not.
+  bool matches(const uint8_t *bytes, size_t len) const {
+    for (size_t i = 0; i < N; i++) {
+      if (this->mask[i] == 0)
+        continue;
+      if (i >= len || (bytes[i] & this->mask[i]) != (this->value[i] & this->mask[i]))
+        return false;
+    }
+    return true;
+  }
 };
+
+/// Changes of the settings, the header (13 01/02) is never changed
+using ConfigPatch = BytePatch<CONFIG_SIZE, 2>;
+
+/// Sets the UTC offset (bytes CONFIG_TIMEZONE_MAGNITUDE and CONFIG_TIMEZONE_SIGN)
+void set_timezone(ConfigPatch *patch, int32_t offset_minutes);
 
 /// 11 <cmd> <token>, cmd is CMD_AUTH_INIT or CMD_AUTH_CONFIRM
 AuthFrame build_auth_frame(uint8_t cmd, const Token &token);
@@ -128,13 +165,7 @@ using AlarmTable = std::array<AlarmEntry, ALARM_SLOTS>;
 using AlarmFrame = std::array<uint8_t, 3 + ALARM_ENTRY_SIZE>;
 
 /// Changes of single bits of an alarm entry
-struct AlarmPatch {
-  AlarmEntry mask{};
-  AlarmEntry value{};
-  void set(size_t index, uint8_t bits, uint8_t bits_value);
-  void merge_under(const AlarmPatch &other);
-  bool empty() const;
-};
+using AlarmPatch = BytePatch<ALARM_ENTRY_SIZE>;
 using AlarmPatches = std::array<AlarmPatch, ALARM_SLOTS>;
 
 /// An empty slot (no alarm stored)

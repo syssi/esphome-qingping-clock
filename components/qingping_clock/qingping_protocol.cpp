@@ -58,44 +58,13 @@ static uint8_t timezone_magnitude(int32_t offset_minutes) {
   return static_cast<uint8_t>(std::abs(offset_minutes) / TIMEZONE_STEP_MINUTES);
 }
 
-void ConfigPatch::set(size_t index, uint8_t bits, uint8_t bits_value) {
-  if (index < 2 || index >= CONFIG_SIZE)
-    return;
-  this->mask[index] |= bits;
-  this->value[index] = (this->value[index] & ~bits) | (bits_value & bits);
-}
-
-void ConfigPatch::set_timezone(int32_t offset_minutes) {
-  this->set(CONFIG_TIMEZONE_MAGNITUDE, 0xFF, timezone_magnitude(offset_minutes));
-  this->set(CONFIG_TIMEZONE_SIGN, 0xFF, offset_minutes >= 0 ? 1 : 0);
-}
-
-void ConfigPatch::merge_under(const ConfigPatch &other) {
-  for (size_t i = 0; i < CONFIG_SIZE; i++) {
-    const uint8_t bits = other.mask[i] & ~this->mask[i];
-    this->mask[i] |= bits;
-    this->value[i] |= other.value[i] & bits;
-  }
-}
-
-bool ConfigPatch::empty() const {
-  for (uint8_t bits : this->mask) {
-    if (bits != 0)
-      return false;
-  }
-  return true;
+void set_timezone(ConfigPatch *patch, int32_t offset_minutes) {
+  patch->set(CONFIG_TIMEZONE_MAGNITUDE, 0xFF, timezone_magnitude(offset_minutes));
+  patch->set(CONFIG_TIMEZONE_SIGN, 0xFF, offset_minutes >= 0 ? 1 : 0);
 }
 
 bool config_matches(const uint8_t *config, size_t len, const ConfigPatch &patch) {
-  if (!is_config_frame(config, len))
-    return false;
-  for (size_t i = 0; i < CONFIG_SIZE; i++) {
-    if (patch.mask[i] == 0)
-      continue;
-    if (i >= len || (config[i] & patch.mask[i]) != (patch.value[i] & patch.mask[i]))
-      return false;
-  }
-  return true;
+  return is_config_frame(config, len) && patch.matches(config, len);
 }
 
 ConfigFrame build_config_frame(const uint8_t *config, size_t len, const ConfigPatch &patch) {
@@ -104,8 +73,7 @@ ConfigFrame build_config_frame(const uint8_t *config, size_t len, const ConfigPa
   memcpy(frame.data(), config, len < CONFIG_SIZE ? len : CONFIG_SIZE);
   frame[0] = CONFIG_PREFIX;
   frame[1] = CONFIG_WRITE;
-  for (size_t i = 0; i < CONFIG_SIZE; i++)
-    frame[i] = (frame[i] & ~patch.mask[i]) | (patch.value[i] & patch.mask[i]);
+  patch.apply(frame.data());
   return frame;
 }
 
@@ -135,29 +103,6 @@ static constexpr uint8_t ALARMS_COMMAND = 0x06;
 static constexpr uint8_t ALARM_PREFIX = 0x07;
 static constexpr size_t ALARMS_HEADER_SIZE = 3;
 
-void AlarmPatch::set(size_t index, uint8_t bits, uint8_t bits_value) {
-  if (index >= ALARM_ENTRY_SIZE)
-    return;
-  this->mask[index] |= bits;
-  this->value[index] = (this->value[index] & ~bits) | (bits_value & bits);
-}
-
-void AlarmPatch::merge_under(const AlarmPatch &other) {
-  for (size_t i = 0; i < ALARM_ENTRY_SIZE; i++) {
-    const uint8_t bits = other.mask[i] & ~this->mask[i];
-    this->mask[i] |= bits;
-    this->value[i] |= other.value[i] & bits;
-  }
-}
-
-bool AlarmPatch::empty() const {
-  for (uint8_t bits : this->mask) {
-    if (bits != 0)
-      return false;
-  }
-  return true;
-}
-
 bool alarm_empty(const AlarmEntry &entry) {
   return entry[ALARM_ENABLED] == 0xFF || entry[ALARM_HOUR] == 0xFF || entry[ALARM_MINUTE] == 0xFF;
 }
@@ -180,19 +125,14 @@ bool parse_alarms_frame(const uint8_t *data, size_t len, AlarmTable *table, size
 
 AlarmEntry apply_alarm_patch(const AlarmEntry &entry, const AlarmPatch &patch) {
   AlarmEntry result = alarm_empty(entry) ? AlarmEntry{0, 0, 0, 0, 0} : entry;
-  for (size_t i = 0; i < ALARM_ENTRY_SIZE; i++)
-    result[i] = (result[i] & ~patch.mask[i]) | (patch.value[i] & patch.mask[i]);
+  patch.apply(result.data());
   return result;
 }
 
 bool alarm_matches(const AlarmEntry &entry, const AlarmPatch &patch) {
   if (alarm_empty(entry))
     return patch.empty();
-  for (size_t i = 0; i < ALARM_ENTRY_SIZE; i++) {
-    if ((entry[i] & patch.mask[i]) != (patch.value[i] & patch.mask[i]))
-      return false;
-  }
-  return true;
+  return patch.matches(entry.data(), entry.size());
 }
 
 AlarmFrame build_alarm_frame(uint8_t slot, const AlarmEntry &entry) {

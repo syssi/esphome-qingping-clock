@@ -77,7 +77,7 @@ TEST(QingpingClockConfig, ReadsTheTimezoneOffset) {
 
 static ConfigPatch timezone_patch(int32_t offset_minutes) {
   ConfigPatch patch;
-  patch.set_timezone(offset_minutes);
+  set_timezone(&patch, offset_minutes);
   return patch;
 }
 
