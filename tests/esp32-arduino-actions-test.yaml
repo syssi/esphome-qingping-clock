@@ -66,3 +66,17 @@ binary_sensor:
           - ON for at least 3s
         then:
           - qingping_clock.pair: clock0
+
+select:
+  - platform: qingping_clock
+    qingping_clock_id: clock0
+    time_format:
+      name: "${name} time format"
+    temperature_unit:
+      name: "${name} temperature unit"
+    language:
+      name: "${name} language"
+  - platform: qingping_clock
+    qingping_clock_id: clock1
+    time_format:
+      name: "${name} clock1 time format"

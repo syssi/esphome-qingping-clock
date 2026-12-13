@@ -11,6 +11,7 @@ import esphome.config_validation as cv  # noqa: E402
 
 from components import qingping_clock  # noqa: E402
 import components.qingping_clock.button as qingping_clock_button  # noqa: E402
+import components.qingping_clock.select as qingping_clock_select  # noqa: E402
 import components.qingping_clock.text_sensor as qingping_clock_text_sensor  # noqa: E402
 
 
@@ -20,6 +21,19 @@ class TestConstants:
 
     def test_buttons(self):
         assert set(qingping_clock_button.BUTTONS) == {"sync", "pair"}
+
+    def test_selects(self):
+        assert set(qingping_clock_select.FLAG_SELECTS) == {
+            "time_format",
+            "temperature_unit",
+            "language",
+        }
+
+    def test_flag_selects_have_two_options(self):
+        flags = [flag for flag, _, _ in qingping_clock_select.FLAG_SELECTS.values()]
+        assert len(set(flags)) == len(flags)
+        for _, options, _ in qingping_clock_select.FLAG_SELECTS.values():
+            assert len(options) == 2
 
     def test_text_sensors(self):
         assert qingping_clock_text_sensor.TEXT_SENSORS == ["status", "firmware_version"]

@@ -121,6 +121,16 @@ void QingpingClock::pair() {
   this->start_(true);
 }
 
+void QingpingClock::set_config_bits(size_t index, uint8_t bits, uint8_t value) {
+  this->pending_patch_.set(index, bits, value);
+  if (this->is_busy()) {
+    // Written by the next sync, which starts once the running one is finished
+    this->sync_pending_ = true;
+    return;
+  }
+  this->sync();
+}
+
 void QingpingClock::start_(bool pairing) {
   if (this->is_busy()) {
     ESP_LOGW(TAG, "Busy, request ignored");
@@ -134,7 +144,6 @@ void QingpingClock::start_(bool pairing) {
   this->pairing_ = pairing;
   this->sync_pending_ = false;
   this->state_ = ClockState::CONNECTING;
-  this->config_.clear();
 
   this->set_timeout(DEADLINE_ID, pairing ? this->pairing_timeout_ : SYNC_TIMEOUT_MS, [this]() {
     if (this->state_ == ClockState::CONNECTING) {
@@ -245,7 +254,7 @@ void QingpingClock::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_
           // The settings were written
           if (status != STATUS_OK) {
             ESP_LOGW(TAG, "Writing the settings failed: %s", status_to_string(status));
-            this->fail_("Setting the timezone failed");
+            this->fail_("Writing the settings failed");
             break;
           }
           this->request_config_(ClockState::VERIFYING_CONFIG);
@@ -393,34 +402,51 @@ void QingpingClock::request_config_(ClockState next) {
 }
 
 void QingpingClock::on_config_(const uint8_t *data, uint16_t len) {
-  const int32_t offset = current_offset_minutes();
-  const int32_t clock_offset = config_timezone_offset(data, len);
-
   if (this->state_ == ClockState::READING_CONFIG) {
     this->cancel_timeout(STEP_ID);
-    this->config_.assign(data, data + len);
-    if (config_has_timezone_offset(data, len, offset)) {
-      this->finish_();
-      return;
-    }
-    ESP_LOGI(TAG, "Changing the UTC offset of the clock from %+" PRId32 " to %+" PRId32 " minutes", clock_offset,
-             offset);
-    this->state_ = ClockState::WRITING_CONFIG;
-    const auto frame = build_config_frame(data, len, offset);
-    this->write_(this->handle_config_write_, frame.data(), frame.size());
-    this->arm_step_timeout_("Setting the timezone timed out");
+    this->config_callback_.call(data, len);
+    this->write_config_(data, len);
     return;
   }
 
   if (this->state_ == ClockState::VERIFYING_CONFIG) {
     this->cancel_timeout(STEP_ID);
-    if (!config_has_timezone_offset(data, len, offset)) {
-      ESP_LOGW(TAG, "The clock keeps the UTC offset %+" PRId32 " minutes", clock_offset);
-      this->fail_("Setting the timezone failed");
+    this->config_callback_.call(data, len);
+    if (!config_matches(data, len, this->writing_patch_)) {
+      ESP_LOGW(TAG, "The clock did not take over the settings");
+      this->fail_("Writing the settings failed");
       return;
     }
+    this->writing_changes_ = ConfigPatch{};
     this->finish_();
   }
+}
+
+void QingpingClock::write_config_(const uint8_t *config, uint16_t len) {
+  const int32_t offset = current_offset_minutes();
+  this->writing_changes_.merge_under(this->pending_patch_);
+  this->pending_patch_ = ConfigPatch{};
+  this->writing_patch_ = this->writing_changes_;
+  this->writing_patch_.set_timezone(offset);
+
+  if (config_matches(config, len, this->writing_patch_)) {
+    this->writing_changes_ = ConfigPatch{};
+    this->finish_();
+    return;
+  }
+
+  const int32_t clock_offset = config_timezone_offset(config, len);
+  if (clock_offset != offset) {
+    ESP_LOGI(TAG, "Changing the UTC offset of the clock from %+" PRId32 " to %+" PRId32 " minutes", clock_offset,
+             offset);
+  }
+  if (!this->writing_changes_.empty()) {
+    ESP_LOGI(TAG, "Writing the changed settings");
+  }
+  this->state_ = ClockState::WRITING_CONFIG;
+  const auto frame = build_config_frame(config, len, this->writing_patch_);
+  this->write_(this->handle_config_write_, frame.data(), frame.size());
+  this->arm_step_timeout_("Writing the settings timed out");
 }
 
 void QingpingClock::write_(uint16_t handle, const uint8_t *data, uint16_t len) {
@@ -450,6 +476,8 @@ void QingpingClock::finish_() {
   this->cancel_timeout(STEP_ID);
   this->cancel_timeout(PAIRING_RETRY_ID);
   this->stop_client_();
+  // Changes requested during the sync are written by the next one
+  this->sync_pending_ = !this->pending_patch_.empty();
 
   char status[48];
   const auto now = this->time_->now();
@@ -470,6 +498,9 @@ void QingpingClock::fail_(const char *message, bool retry) {
   this->cancel_timeout(PAIRING_RETRY_ID);
   this->stop_client_();
   this->publish_status_(message);
+  // Changes which were not written are kept for the next sync, newer changes take precedence
+  this->pending_patch_.merge_under(this->writing_changes_);
+  this->writing_changes_ = ConfigPatch{};
 
   if (retry && !pairing && this->token_valid_) {
     // A clock out of range or a lost connection: try again later

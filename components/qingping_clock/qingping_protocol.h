@@ -42,12 +42,33 @@ static constexpr std::array<uint8_t, 2> CONFIG_REQUEST = {0x01, 0x02};
 
 // Byte offsets of the settings frame (13 02 when read, 13 01 when written)
 static constexpr size_t CONFIG_TIMEZONE_MAGNITUDE = 6;  // offset from UTC in 6 minute steps
+static constexpr size_t CONFIG_FLAGS = 5;               // see FLAG_*
 static constexpr size_t CONFIG_TIMEZONE_SIGN = 13;      // 1: east of UTC (or UTC), 0: west of UTC
+
+// Bits of the flags byte (CONFIG_FLAGS)
+static constexpr uint8_t FLAG_ENGLISH = 0x01;     // language of the display: English when set, Chinese otherwise
+static constexpr uint8_t FLAG_12H = 0x02;         // 12 hour format when set
+static constexpr uint8_t FLAG_FAHRENHEIT = 0x04;  // temperature in °F when set
 
 using Token = std::array<uint8_t, TOKEN_SIZE>;
 using AuthFrame = std::array<uint8_t, AUTH_FRAME_SIZE>;
 using TimeFrame = std::array<uint8_t, TIME_FRAME_SIZE>;
 using ConfigFrame = std::array<uint8_t, CONFIG_SIZE>;
+
+/// Changes of single bits of the settings. The settings are read from the clock, the patch is applied and the
+/// result is written back, so all bits outside of the mask keep the value of the clock.
+struct ConfigPatch {
+  ConfigFrame mask{};
+  ConfigFrame value{};
+
+  /// Sets the bits of mask in byte index to the bits of value
+  void set(size_t index, uint8_t bits, uint8_t bits_value);
+  /// Sets the UTC offset (bytes CONFIG_TIMEZONE_MAGNITUDE and CONFIG_TIMEZONE_SIGN)
+  void set_timezone(int32_t offset_minutes);
+  /// Takes over the bits of other which this patch does not change itself
+  void merge_under(const ConfigPatch &other);
+  bool empty() const;
+};
 
 /// 11 <cmd> <token>, cmd is CMD_AUTH_INIT or CMD_AUTH_CONFIRM
 AuthFrame build_auth_frame(uint8_t cmd, const Token &token);
@@ -64,12 +85,12 @@ bool is_config_frame(const uint8_t *data, size_t len);
 /// The UTC offset of the settings frame in minutes
 int32_t config_timezone_offset(const uint8_t *config, size_t len);
 
-/// Whether the settings frame already holds this UTC offset (in minutes, rounded down to 6 minute steps)
-bool config_has_timezone_offset(const uint8_t *config, size_t len, int32_t offset_minutes);
+/// Whether the settings frame already holds all bits of the patch, so nothing has to be written
+bool config_matches(const uint8_t *config, size_t len, const ConfigPatch &patch);
 
-/// The settings frame to write (13 01 ...): the settings read from the clock with another UTC offset. All other
+/// The settings frame to write (13 01 ...): the settings read from the clock with the patch applied. All other
 /// settings (alarm duration, ringtone, ...) are written back unchanged. A short frame is padded with 0xFF.
-ConfigFrame build_config_frame(const uint8_t *config, size_t len, int32_t offset_minutes);
+ConfigFrame build_config_frame(const uint8_t *config, size_t len, const ConfigPatch &patch);
 
 /// Parses the firmware version frame <length> 0d <ASCII>, e.g. 1.0.1_0130. The first byte counts the bytes which
 /// follow it. The version is null-terminated, padding (0x00, 0xFF) is stripped.

@@ -132,7 +132,7 @@ Captured example:
 | 0-1 | `13 02` | Header (read) |
 | 2 | `01` | ◐ Volume (1-5) |
 | 3-4 | `58 02` | ◐ Alarm duration in seconds, u16 little endian (1-5999, `58 02`: 600 s) |
-| 5 | `01` | ◐ Flags. Bit 0: language (0: Chinese, 1: English). Bit 1: 12h when set. Bit 2: °F when set. Bit 4: alarms off when set |
+| 5 | `01` | Flags. ✔ Bit 0: language of the weekday (0: Chinese, e.g. 星期日, 1: English, e.g. `SUN`). ✔ Bit 1: 12 hour format when set (18:20 is shown as `06:20`, without AM/PM). ✔ Bit 2: °F when set. ◐ Bit 4: alarms off when set |
 | 6 | `0a` | ✔ **UTC offset magnitude in 6 minute steps** (`0a`: 60 min, `14`: 120 min) |
 | 7 | `0a` | ◐ Screen light duration in seconds |
 | 8 | `1a` | ◐ Brightness. High nibble: day ÷ 10, low nibble: night ÷ 10 |
@@ -199,8 +199,8 @@ Works only after the authentication.
 2. `11 02 <token>` → `04 ff 02 00 00`
 3. `05 09 <UTC timestamp>` → `04 ff 09 00 00`
 4. `01 02` → `13 02 ...`
-5. Only if byte 6 or 13 differs from the current UTC offset: `13 01 ...` → `04 ff 01 00 00`, then `01 02` again to
-   verify.
+5. Only if byte 6 or 13 differs from the current UTC offset or a setting was changed: `13 01 ...` → `04 ff 01 00 00`,
+   then `01 02` again to verify. Only the changed bits are replaced, all other bytes are written back as read.
 6. Disconnect.
 
 A sync takes 8-10 s including the connection.
