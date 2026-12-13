@@ -179,27 +179,27 @@ class TestAlarmSlots:
 
 class TestAutoConnect:
     @staticmethod
-    def validate(client):
-        clock = {"ble_client_id": ID("client0", is_declaration=False)}
-        full_config = {
-            "ble_client": [{"id": ID("client0", is_declaration=True), **client}]
-        }
-        token = fv.full_config.set(full_config)
-        try:
-            return qingping_clock.validate_auto_connect(clock)
-        finally:
-            fv.full_config.reset(token)
+    def validate(monkeypatch, client):
+        client_id = ID("client0", is_declaration=False)
+        declared = {"id": ID("client0", is_declaration=True), **client}
 
-    def test_accepts_auto_connect_false(self):
-        self.validate({"auto_connect": False})
+        def get_declaring_config(id_):
+            assert id_ == client_id
+            return declared
 
-    def test_rejects_auto_connect_true(self):
+        monkeypatch.setattr(fv, "get_declaring_config", get_declaring_config)
+        return qingping_clock.validate_auto_connect({"ble_client_id": client_id})
+
+    def test_accepts_auto_connect_false(self, monkeypatch):
+        self.validate(monkeypatch, {"auto_connect": False})
+
+    def test_rejects_auto_connect_true(self, monkeypatch):
         with pytest.raises(cv.Invalid, match="auto_connect: false"):
-            self.validate({"auto_connect": True})
+            self.validate(monkeypatch, {"auto_connect": True})
 
-    def test_rejects_the_default_of_auto_connect(self):
+    def test_rejects_the_default_of_auto_connect(self, monkeypatch):
         with pytest.raises(cv.Invalid, match="auto_connect: false"):
-            self.validate({})
+            self.validate(monkeypatch, {})
 
 
 class TestMaxRetries:

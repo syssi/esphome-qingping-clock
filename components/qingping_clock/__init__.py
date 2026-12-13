@@ -72,15 +72,13 @@ def validate_auto_connect(config) -> None:
     """The component connects for a sync only and disconnects afterwards: the BLE client must not keep the
     connection open. auto_connect defaults to true, so it has to be set to false explicitly."""
     client_id = config[ble_client.CONF_BLE_CLIENT_ID]
-    for client in fv.full_config.get().get("ble_client", []):
-        if client[CONF_ID] == client_id and client.get(
-            ble_client.CONF_AUTO_CONNECT, True
-        ):
-            raise cv.Invalid(
-                f"The ble_client '{client_id}' of the clock must be configured with 'auto_connect: false', "
-                "the clock is connected for a sync only",
-                path=[ble_client.CONF_BLE_CLIENT_ID],
-            )
+    client = fv.get_declaring_config(client_id)
+    if client.get(ble_client.CONF_AUTO_CONNECT, True):
+        raise cv.Invalid(
+            f"The ble_client '{client_id}' of the clock must be configured with 'auto_connect: false', "
+            "the clock is connected for a sync only",
+            path=[ble_client.CONF_BLE_CLIENT_ID],
+        )
 
 
 FINAL_VALIDATE_SCHEMA = validate_auto_connect
