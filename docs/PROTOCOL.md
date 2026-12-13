@@ -134,8 +134,8 @@ Captured example:
 | 3-4 | `58 02` | ◐ Alarm duration in seconds, u16 little endian (1-5999, `58 02`: 600 s) |
 | 5 | `01` | Flags. ✔ Bit 0: language of the weekday (0: Chinese, e.g. 星期日, 1: English, e.g. `SUN`). ✔ Bit 1: 12 hour format when set (18:20 is shown as `06:20`, without AM/PM). ✔ Bit 2: °F when set. ◐ Bit 4: alarms off when set |
 | 6 | `0a` | ✔ **UTC offset magnitude in 6 minute steps** (`0a`: 60 min, `14`: 120 min) |
-| 7 | `0a` | ◐ Screen light duration in seconds |
-| 8 | `1a` | ◐ Brightness. High nibble: day ÷ 10, low nibble: night ÷ 10 |
+| 7 | `0a` | ✔ Backlight duration in seconds after a tap (3, 10 and 30 s verified). Other projects allow 1-30 or 0-60 |
+| 8 | `1a` | Brightness of the backlight in 10 % steps. ✔ High nibble: day ÷ 10 (0: the backlight stays off). ◐ Low nibble: night ÷ 10, used during the night window (bytes 9-12) |
 | 9-10 | `00 00` | ◐ Night mode start (hour, minute) |
 | 11-12 | `00 01` | ◐ Night mode end (hour, minute) |
 | 13 | `01` | ✔ **Sign of the UTC offset** (1: plus, 0: minus) |

@@ -11,6 +11,7 @@ import esphome.config_validation as cv  # noqa: E402
 
 from components import qingping_clock  # noqa: E402
 import components.qingping_clock.button as qingping_clock_button  # noqa: E402
+import components.qingping_clock.number as qingping_clock_number  # noqa: E402
 import components.qingping_clock.select as qingping_clock_select  # noqa: E402
 import components.qingping_clock.text_sensor as qingping_clock_text_sensor  # noqa: E402
 
@@ -34,6 +35,35 @@ class TestConstants:
         assert len(set(flags)) == len(flags)
         for _, options, _ in qingping_clock_select.FLAG_SELECTS.values():
             assert len(options) == 2
+
+    def test_numbers(self):
+        assert set(qingping_clock_number.NUMBERS) == {
+            "brightness_day",
+            "brightness_night",
+            "backlight_duration",
+        }
+
+    def test_number_ranges_fit_into_their_bit_field(self):
+        for (
+            index,
+            mask,
+            multiplier,
+            min_value,
+            max_value,
+            step,
+            _,
+            _,
+        ) in qingping_clock_number.NUMBERS.values():
+            assert 2 <= index < 20
+            field_max = mask >> qingping_clock_number.mask_shift(mask)
+            assert 0 <= min_value <= max_value
+            assert max_value // multiplier <= field_max
+            assert step % multiplier == 0
+
+    def test_mask_shift(self):
+        assert qingping_clock_number.mask_shift(0xF0) == 4
+        assert qingping_clock_number.mask_shift(0x0F) == 0
+        assert qingping_clock_number.mask_shift(0xFF) == 0
 
     def test_text_sensors(self):
         assert qingping_clock_text_sensor.TEXT_SENSORS == ["status", "firmware_version"]

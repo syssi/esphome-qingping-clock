@@ -80,3 +80,13 @@ select:
     qingping_clock_id: clock1
     time_format:
       name: "${name} clock1 time format"
+
+number:
+  - platform: qingping_clock
+    qingping_clock_id: clock0
+    brightness_day:
+      name: "${name} brightness day"
+    brightness_night:
+      name: "${name} brightness night"
+    backlight_duration:
+      name: "${name} backlight duration"
