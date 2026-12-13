@@ -149,6 +149,10 @@ bool alarm_matches(const AlarmEntry &entry, const AlarmPatch &patch);
 /// 07 05 <slot> <entry>
 AlarmFrame build_alarm_frame(uint8_t slot, const AlarmEntry &entry);
 
+/// Parses the live sensor data, notified on 0x0100 while connected: 00 <temperature int16 LE / 100>
+/// <humidity uint16 LE / 100>
+bool parse_sensor_frame(const uint8_t *data, size_t len, float *temperature, float *humidity);
+
 /// The name of a ringtone signature: one of the ringtones of the apps, "Custom" for the signatures of an own upload
 /// (clOwOck: de ad de ad, be ef be ef) or the signature in hex
 void ringtone_name(uint32_t signature, char *name, size_t size);

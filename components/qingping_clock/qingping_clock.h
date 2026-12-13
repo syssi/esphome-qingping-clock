@@ -5,6 +5,7 @@
 #include "esphome/core/component.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/preferences.h"
+#include "esphome/components/sensor/sensor.h"
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "qingping_protocol.h"
 
@@ -27,6 +28,7 @@ enum class ClockState : uint8_t {
   WRITING_ALARMS,    // 07 05 <slot> <entry> sent for a changed slot
   VERIFYING_ALARMS,  // 01 06 sent again, the alarms must hold the written changes
   PREVIEWING,        // 02 04 <volume> sent, the ringtone plays
+  WAITING_SENSORS,   // waiting for the first live sensor data before disconnecting
 };
 
 /// Sets the time and the timezone of a Qingping CGD1 Bluetooth alarm clock.
@@ -54,6 +56,8 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   /// Whether time and timezone of the clock are set. Without, only the settings are read and written.
   void set_set_time(bool set_time) { this->set_time_ = set_time; }
 
+  SUB_SENSOR(temperature)
+  SUB_SENSOR(humidity)
   SUB_TEXT_SENSOR(status)
   SUB_TEXT_SENSOR(firmware_version)
   SUB_TEXT_SENSOR(ringtone)
@@ -109,6 +113,10 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   void write_next_alarm_(size_t slot);
   void on_alarm_ack_(uint8_t status);
   void on_alarms_done_();
+  bool sensors_used_() const { return this->temperature_sensor_ != nullptr || this->humidity_sensor_ != nullptr; }
+  void on_sensor_frame_(const uint8_t *data, uint16_t len);
+  /// Waits for the live sensor data if none was received yet, then finishes
+  void complete_();
   void write_(uint16_t handle, const uint8_t *data, uint16_t len);
   void arm_step_timeout_(const char *message);
   void finish_();
@@ -158,6 +166,8 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   uint16_t handle_ack_{0};
   uint16_t handle_config_write_{0};
   uint16_t handle_config_read_{0};
+  uint16_t handle_sensor_{0};
+  bool sensor_received_{false};
 };
 
 }  // namespace esphome::qingping_clock

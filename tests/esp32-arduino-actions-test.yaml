@@ -137,3 +137,11 @@ datetime:
       - slot: 0
         time:
           name: "${name} alarm 1 time"
+
+sensor:
+  - platform: qingping_clock
+    qingping_clock_id: clock0
+    temperature:
+      name: "${name} temperature"
+    humidity:
+      name: "${name} humidity"

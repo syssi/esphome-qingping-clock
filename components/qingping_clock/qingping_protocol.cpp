@@ -201,6 +201,19 @@ AlarmFrame build_alarm_frame(uint8_t slot, const AlarmEntry &entry) {
   return frame;
 }
 
+static constexpr uint8_t SENSOR_PREFIX = 0x00;
+static constexpr size_t SENSOR_FRAME_SIZE = 5;
+
+bool parse_sensor_frame(const uint8_t *data, size_t len, float *temperature, float *humidity) {
+  if (len < SENSOR_FRAME_SIZE || data[0] != SENSOR_PREFIX)
+    return false;
+  const auto raw_temperature = static_cast<int16_t>(data[1] | (data[2] << 8));
+  const auto raw_humidity = static_cast<uint16_t>(data[3] | (data[4] << 8));
+  *temperature = raw_temperature / 100.0f;
+  *humidity = raw_humidity / 100.0f;
+  return true;
+}
+
 struct Ringtone {
   uint32_t signature;
   const char *name;

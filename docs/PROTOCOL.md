@@ -219,6 +219,15 @@ Captured with all slots empty: `11 06 00 ff ff ...`, with alarm 0 at Sunday 20:0
 ◐ Delete: `07 05 <slot> ff ff ff ff ff`. The alarm icon disappears when all alarms are turned off with bit 4 of the
 flags (byte 5 of the settings) ✔.
 
+### Live sensor data `0x0100` ✔
+
+```
+← 0x0100:  00 <temperature int16 LE> <humidity uint16 LE>     (both ÷ 100)
+```
+
+Notified once the notifications of `0x0100` are enabled, about one second after the authentication. Captured:
+`00 20 08 d4 17` = 20.80 °C, 61.00 %.
+
 ## Sequences
 
 ### Pairing (once) ✔
