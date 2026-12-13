@@ -55,21 +55,54 @@ static uint8_t timezone_magnitude(int32_t offset_minutes) {
   return static_cast<uint8_t>(std::abs(offset_minutes) / TIMEZONE_STEP_MINUTES);
 }
 
-bool config_has_timezone_offset(const uint8_t *config, size_t len, int32_t offset_minutes) {
-  if (!is_config_frame(config, len))
-    return false;
-  return config[CONFIG_TIMEZONE_MAGNITUDE] == timezone_magnitude(offset_minutes) &&
-         config[CONFIG_TIMEZONE_SIGN] == (offset_minutes >= 0 ? 1 : 0);
+void ConfigPatch::set(size_t index, uint8_t bits, uint8_t bits_value) {
+  if (index < 2 || index >= CONFIG_SIZE)
+    return;
+  this->mask[index] |= bits;
+  this->value[index] = (this->value[index] & ~bits) | (bits_value & bits);
 }
 
-ConfigFrame build_config_frame(const uint8_t *config, size_t len, int32_t offset_minutes) {
+void ConfigPatch::set_timezone(int32_t offset_minutes) {
+  this->set(CONFIG_TIMEZONE_MAGNITUDE, 0xFF, timezone_magnitude(offset_minutes));
+  this->set(CONFIG_TIMEZONE_SIGN, 0xFF, offset_minutes >= 0 ? 1 : 0);
+}
+
+void ConfigPatch::merge_under(const ConfigPatch &other) {
+  for (size_t i = 0; i < CONFIG_SIZE; i++) {
+    const uint8_t bits = other.mask[i] & ~this->mask[i];
+    this->mask[i] |= bits;
+    this->value[i] |= other.value[i] & bits;
+  }
+}
+
+bool ConfigPatch::empty() const {
+  for (uint8_t bits : this->mask) {
+    if (bits != 0)
+      return false;
+  }
+  return true;
+}
+
+bool config_matches(const uint8_t *config, size_t len, const ConfigPatch &patch) {
+  if (!is_config_frame(config, len))
+    return false;
+  for (size_t i = 0; i < CONFIG_SIZE; i++) {
+    if (patch.mask[i] == 0)
+      continue;
+    if (i >= len || (config[i] & patch.mask[i]) != (patch.value[i] & patch.mask[i]))
+      return false;
+  }
+  return true;
+}
+
+ConfigFrame build_config_frame(const uint8_t *config, size_t len, const ConfigPatch &patch) {
   ConfigFrame frame{};
   frame.fill(0xFF);
   memcpy(frame.data(), config, len < CONFIG_SIZE ? len : CONFIG_SIZE);
   frame[0] = CONFIG_PREFIX;
   frame[1] = CONFIG_WRITE;
-  frame[CONFIG_TIMEZONE_MAGNITUDE] = timezone_magnitude(offset_minutes);
-  frame[CONFIG_TIMEZONE_SIGN] = offset_minutes >= 0 ? 1 : 0;
+  for (size_t i = 0; i < CONFIG_SIZE; i++)
+    frame[i] = (frame[i] & ~patch.mask[i]) | (patch.value[i] & patch.mask[i]);
   return frame;
 }
 

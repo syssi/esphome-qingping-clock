@@ -75,37 +75,95 @@ TEST(QingpingClockConfig, ReadsTheTimezoneOffset) {
   EXPECT_EQ(config_timezone_offset(west.data(), west.size()), -300);
 }
 
+static ConfigPatch timezone_patch(int32_t offset_minutes) {
+  ConfigPatch patch;
+  patch.set_timezone(offset_minutes);
+  return patch;
+}
+
 TEST(QingpingClockConfig, ComparesTheTimezoneOffset) {
-  EXPECT_TRUE(config_has_timezone_offset(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), 60));
-  EXPECT_FALSE(config_has_timezone_offset(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), 120));
-  EXPECT_FALSE(config_has_timezone_offset(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), -60));
-  EXPECT_TRUE(config_has_timezone_offset(CONFIG_UTC_PLUS_2.data(), CONFIG_UTC_PLUS_2.size(), 120));
+  EXPECT_TRUE(config_matches(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), timezone_patch(60)));
+  EXPECT_FALSE(config_matches(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), timezone_patch(120)));
+  EXPECT_FALSE(config_matches(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), timezone_patch(-60)));
+  EXPECT_TRUE(config_matches(CONFIG_UTC_PLUS_2.data(), CONFIG_UTC_PLUS_2.size(), timezone_patch(120)));
 }
 
 TEST(QingpingClockConfig, BuildsTheFrameWrittenForSummerTime) {
   // Alarm duration (58 02: 600 s) and ringtone (6e 70 b6 59: Lively Piano) are kept
-  EXPECT_EQ(build_config_frame(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), 120),
+  EXPECT_EQ(build_config_frame(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), timezone_patch(120)),
             (ConfigFrame{0x13, 0x01, 0x01, 0x58, 0x02, 0x01, 0x14, 0x0a, 0x1a, 0x00,
                          0x00, 0x00, 0x01, 0x01, 0x00, 0xff, 0x6e, 0x70, 0xb6, 0x59}));
 }
 
 TEST(QingpingClockConfig, BuildsTheFrameWrittenForWinterTime) {
-  EXPECT_EQ(build_config_frame(CONFIG_UTC_PLUS_2.data(), CONFIG_UTC_PLUS_2.size(), 60),
+  EXPECT_EQ(build_config_frame(CONFIG_UTC_PLUS_2.data(), CONFIG_UTC_PLUS_2.size(), timezone_patch(60)),
             (ConfigFrame{0x13, 0x01, 0x01, 0x58, 0x02, 0x01, 0x0a, 0x0a, 0x1a, 0x00,
                          0x00, 0x00, 0x01, 0x01, 0x00, 0xff, 0x6e, 0x70, 0xb6, 0x59}));
 }
 
 TEST(QingpingClockConfig, EncodesNegativeOffsetsWithTheSignByte) {
-  const auto frame = build_config_frame(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), -300);
+  const auto frame = build_config_frame(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), timezone_patch(-300));
   EXPECT_EQ(frame[CONFIG_TIMEZONE_MAGNITUDE], 50);
   EXPECT_EQ(frame[CONFIG_TIMEZONE_SIGN], 0);
 }
 
 TEST(QingpingClockConfig, PadsAShortConfigFrame) {
-  const auto frame = build_config_frame(CONFIG_UTC_PLUS_1.data(), CONFIG_MIN_SIZE, 60);
+  const auto frame = build_config_frame(CONFIG_UTC_PLUS_1.data(), CONFIG_MIN_SIZE, timezone_patch(60));
   EXPECT_EQ(frame[14], 0x00);
   for (size_t i = 15; i < CONFIG_SIZE; i++)
     EXPECT_EQ(frame[i], 0xff);
+}
+
+TEST(QingpingClockConfig, ReadsTheDisplayFlags) {
+  // English, 24 hours, Celsius
+  EXPECT_EQ(CONFIG_UTC_PLUS_1[CONFIG_FLAGS] & FLAG_ENGLISH, FLAG_ENGLISH);
+  EXPECT_EQ(CONFIG_UTC_PLUS_1[CONFIG_FLAGS] & FLAG_12H, 0);
+  EXPECT_EQ(CONFIG_UTC_PLUS_1[CONFIG_FLAGS] & FLAG_FAHRENHEIT, 0);
+}
+
+TEST(QingpingClockConfig, ChangesSingleFlagsOnly) {
+  auto config = CONFIG_UTC_PLUS_1;
+  config[CONFIG_FLAGS] = 0x11;  // English, alarms off
+  ConfigPatch patch;
+  patch.set(CONFIG_FLAGS, FLAG_12H, FLAG_12H);
+  patch.set(CONFIG_FLAGS, FLAG_FAHRENHEIT, FLAG_FAHRENHEIT);
+  patch.set(CONFIG_FLAGS, FLAG_ENGLISH, 0);
+  EXPECT_FALSE(config_matches(config.data(), config.size(), patch));
+
+  const auto frame = build_config_frame(config.data(), config.size(), patch);
+  EXPECT_EQ(frame[CONFIG_FLAGS], 0x16);
+  EXPECT_EQ(frame[CONFIG_TIMEZONE_MAGNITUDE], 0x0a);
+
+  auto written = frame;
+  written[1] = 0x02;  // read back
+  EXPECT_TRUE(config_matches(written.data(), written.size(), patch));
+}
+
+TEST(QingpingClockConfig, OverridesAnEarlierChangeOfTheSameBit) {
+  ConfigPatch patch;
+  patch.set(CONFIG_FLAGS, FLAG_12H, FLAG_12H);
+  patch.set(CONFIG_FLAGS, FLAG_12H, 0);
+  EXPECT_EQ(patch.mask[CONFIG_FLAGS], FLAG_12H);
+  EXPECT_EQ(patch.value[CONFIG_FLAGS], 0);
+}
+
+TEST(QingpingClockConfig, NeverPatchesTheHeader) {
+  ConfigPatch patch;
+  EXPECT_TRUE(patch.empty());
+  patch.set(0, 0xFF, 0x00);
+  patch.set(1, 0xFF, 0x00);
+  patch.set(CONFIG_SIZE, 0xFF, 0x00);
+  EXPECT_TRUE(patch.empty());
+}
+
+TEST(QingpingClockConfig, MergesAFailedWriteUnderNewerChanges) {
+  ConfigPatch failed;
+  failed.set(CONFIG_FLAGS, FLAG_12H | FLAG_FAHRENHEIT, FLAG_12H | FLAG_FAHRENHEIT);
+  ConfigPatch newer;
+  newer.set(CONFIG_FLAGS, FLAG_12H, 0);
+  newer.merge_under(failed);
+  EXPECT_EQ(newer.mask[CONFIG_FLAGS], FLAG_12H | FLAG_FAHRENHEIT);
+  EXPECT_EQ(newer.value[CONFIG_FLAGS], FLAG_FAHRENHEIT);
 }
 
 TEST(QingpingClockFirmware, ParsesTheCapturedVersion) {

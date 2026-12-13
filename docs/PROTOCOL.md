@@ -199,8 +199,8 @@ Works only after the authentication.
 2. `11 02 <token>` → `04 ff 02 00 00`
 3. `05 09 <UTC timestamp>` → `04 ff 09 00 00`
 4. `01 02` → `13 02 ...`
-5. Only if byte 6 or 13 differs from the current UTC offset: `13 01 ...` → `04 ff 01 00 00`, then `01 02` again to
-   verify.
+5. Only if byte 6 or 13 differs from the current UTC offset or a setting was changed: `13 01 ...` → `04 ff 01 00 00`,
+   then `01 02` again to verify. Only the changed bits are replaced, all other bytes are written back as read.
 6. Disconnect.
 
 A sync takes 8-10 s including the connection.

@@ -3,13 +3,12 @@
 #include "esphome/components/ble_client/ble_client.h"
 #include "esphome/components/time/real_time_clock.h"
 #include "esphome/core/component.h"
+#include "esphome/core/helpers.h"
 #include "esphome/core/preferences.h"
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "qingping_protocol.h"
 
 #ifdef USE_ESP32
-
-#include <vector>
 
 namespace esphome::qingping_clock {
 
@@ -22,8 +21,8 @@ enum class ClockState : uint8_t {
   READING_FIRMWARE,  // 01 0d sent, waiting for the firmware version
   SETTING_TIME,      // 05 09 <timestamp> sent
   READING_CONFIG,    // 01 02 sent, waiting for the settings
-  WRITING_CONFIG,    // 13 01 ... sent with the current UTC offset
-  VERIFYING_CONFIG,  // 01 02 sent again, the settings must hold the new UTC offset
+  WRITING_CONFIG,    // 13 01 ... sent with the current UTC offset and the requested changes
+  VERIFYING_CONFIG,  // 01 02 sent again, the settings must hold the written changes
 };
 
 /// Sets the time and the timezone of a Qingping CGD1 Bluetooth alarm clock.
@@ -58,6 +57,13 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   void pair();
   bool is_busy() const { return this->state_ != ClockState::IDLE; }
 
+  /// Changes bits of the settings: written with the next sync, which starts right away
+  void set_config_bits(size_t index, uint8_t bits, uint8_t value);
+  /// Called with the settings frame (13 02 ...) whenever the settings were read from the clock
+  template<typename F> void add_on_config_callback(F &&callback) {
+    this->config_callback_.add(std::forward<F>(callback));
+  }
+
  protected:
   struct StoredToken {
     uint8_t token[TOKEN_SIZE];
@@ -73,6 +79,7 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   void on_authenticated_();
   void send_time_();
   void request_config_(ClockState next);
+  void write_config_(const uint8_t *config, uint16_t len);
   void write_(uint16_t handle, const uint8_t *data, uint16_t len);
   void arm_step_timeout_(const char *message);
   void finish_();
@@ -97,7 +104,13 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   uint8_t notifications_pending_{0};
   int32_t synced_offset_minutes_{0};
   bool synced_offset_valid_{false};
-  std::vector<uint8_t> config_;
+  /// Changes requested by the entities, not written yet
+  ConfigPatch pending_patch_;
+  /// Changes of the running sync: the UTC offset and the pending changes at the time the settings were read
+  ConfigPatch writing_patch_;
+  /// User changes of writing_patch_, given back to pending_patch_ if the write fails
+  ConfigPatch writing_changes_;
+  CallbackManager<void(const uint8_t *, size_t)> config_callback_;
 
   uint16_t handle_command_{0};
   uint16_t handle_ack_{0};

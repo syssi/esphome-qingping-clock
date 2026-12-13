@@ -79,3 +79,13 @@ text_sensor:
       name: "${name} status"
     firmware_version:
       name: "${name} firmware version"
+
+select:
+  - platform: qingping_clock
+    qingping_clock_id: clock0
+    time_format:
+      name: "${name} time format"
+    temperature_unit:
+      name: "${name} temperature unit"
+    language:
+      name: "${name} language"
