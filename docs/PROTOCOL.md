@@ -225,7 +225,9 @@ flags (byte 5 of the settings) ✔.
 ← 0x0100:  00 <temperature int16 LE> <humidity uint16 LE>     (both ÷ 100)
 ```
 
-Notified once the notifications of `0x0100` are enabled, about one second after the authentication. Captured:
+Pushed by the clock, there is no request: once the notifications of `0x0100` are enabled, the first value arrives
+about one second after the authentication, then one value every second for as long as the connection is open
+(61 values in a test connection of 60 seconds; the clock keeps an authenticated connection open). Captured:
 `00 20 08 d4 17` = 20.80 °C, 61.00 %.
 
 ## Sequences
