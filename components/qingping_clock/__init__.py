@@ -98,6 +98,18 @@ def validate_max_retries(value):
         ) from err
 
 
+# Publishes the entities of the settings from the settings frame (13 02 ...), which holds at least 15 bytes
+CONFIG_PUBLISHER = cg.HubFunction(
+    "config",
+    cg.void,
+    [(cg.std_span.template(cg.uint8.operator("const")), "config")],
+    define="USE_QINGPING_CLOCK_CONFIG_PUBLISHER",
+)
+CONFIG = CONFIG_PUBLISHER.param("config")
+# Byte 5 of the settings: display and alarm flags
+CONFIG_FLAGS = 5
+
+
 QINGPING_CLOCK_COMPONENT_SCHEMA = cv.Schema(
     {
         cv.GenerateID(CONF_QINGPING_CLOCK_ID): cv.use_id(QingpingClock),

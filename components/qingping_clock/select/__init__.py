@@ -1,3 +1,4 @@
+from esphome.automation import parent_ref
 import esphome.codegen as cg
 from esphome.components import select
 import esphome.config_validation as cv
@@ -5,8 +6,10 @@ from esphome.const import CONF_VOLUME, ENTITY_CATEGORY_CONFIG
 
 from .. import (
     CONF_QINGPING_CLOCK_ID,
+    CONFIG,
+    CONFIG_FLAGS,
+    CONFIG_PUBLISHER,
     QINGPING_CLOCK_COMPONENT_SCHEMA,
-    qingping_clock_ns,
 )
 
 DEPENDENCIES = ["qingping_clock"]
@@ -16,13 +19,6 @@ CODEOWNERS = ["@syssi"]
 CONF_TIME_FORMAT = "time_format"
 CONF_TEMPERATURE_UNIT = "temperature_unit"
 CONF_LANGUAGE = "language"
-
-QingpingClockFlagSelect = qingping_clock_ns.class_(
-    "QingpingClockFlagSelect", select.Select, cg.Component
-)
-QingpingClockByteSelect = qingping_clock_ns.class_(
-    "QingpingClockByteSelect", select.Select, cg.Component
-)
 
 # Bit of the flags byte (byte 5 of the settings), options for the bit cleared and set
 FLAG_SELECTS = {
@@ -36,22 +32,21 @@ BYTE_SELECTS = {
     CONF_VOLUME: (2, 1, [str(volume) for volume in range(1, 6)], "mdi:volume-high"),
 }
 
+
+def _select_schema(icon):
+    return select.select_schema(
+        select.ApplySelect, icon=icon, entity_category=ENTITY_CATEGORY_CONFIG
+    )
+
+
 CONFIG_SCHEMA = QINGPING_CLOCK_COMPONENT_SCHEMA.extend(
     {
         **{
-            cv.Optional(key): select.select_schema(
-                QingpingClockFlagSelect,
-                icon=icon,
-                entity_category=ENTITY_CATEGORY_CONFIG,
-            ).extend(cv.COMPONENT_SCHEMA)
+            cv.Optional(key): _select_schema(icon)
             for key, (_, _, icon) in FLAG_SELECTS.items()
         },
         **{
-            cv.Optional(key): select.select_schema(
-                QingpingClockByteSelect,
-                icon=icon,
-                entity_category=ENTITY_CATEGORY_CONFIG,
-            ).extend(cv.COMPONENT_SCHEMA)
+            cv.Optional(key): _select_schema(icon)
             for key, (_, _, _, icon) in BYTE_SELECTS.items()
         },
     }
@@ -60,17 +55,34 @@ CONFIG_SCHEMA = QINGPING_CLOCK_COMPONENT_SCHEMA.extend(
 
 async def to_code(config):
     hub = await cg.get_variable(config[CONF_QINGPING_CLOCK_ID])
+    selects = select.sub_selects(config, parent=hub)
+    # The state is published once the clock confirmed a change, by the settings read afterwards
     for key, (flag, options, _) in FLAG_SELECTS.items():
-        if key in config:
-            conf = config[key]
-            var = await select.new_select(conf, options=options, fixed_options=True)
-            await cg.register_component(var, conf)
-            cg.add(var.set_parent(hub))
-            cg.add(var.set_flag(flag))
+        var = await selects(
+            key,
+            None,
+            options=options,
+            apply=f"set_config_bits({CONFIG_FLAGS}, {flag:#04x}, index != 0 ? {flag:#04x} : 0)",
+        )
+        if var is not None:
+            state = cg.RawExpression(
+                f"static_cast<size_t>(({CONFIG}[{CONFIG_FLAGS}] & {flag:#04x}) != 0)"
+            )
+            CONFIG_PUBLISHER.add(hub, parent_ref(var).publish_state(state))
     for key, (index, first_value, options, _) in BYTE_SELECTS.items():
-        if key in config:
-            conf = config[key]
-            var = await select.new_select(conf, options=options, fixed_options=True)
-            await cg.register_component(var, conf)
-            cg.add(var.set_parent(hub))
-            cg.add(var.set_byte(index, first_value))
+        var = await selects(
+            key,
+            None,
+            options=options,
+            apply=f"set_config_bits({index}, 0xFF, {first_value} + index)",
+        )
+        if var is not None:
+            # A value without an option (e.g. written by a newer app) leaves the state alone
+            option = f"static_cast<uint8_t>({CONFIG}[{index}] - {first_value})"
+            CONFIG_PUBLISHER.add(
+                hub,
+                cg.RawStatement(
+                    f"if ({option} < {len(options)}) "
+                    f"{parent_ref(var)}->publish_state(static_cast<size_t>({option}));"
+                ),
+            )

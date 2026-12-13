@@ -10,6 +10,7 @@
 #include "qingping_protocol.h"
 
 #include <memory>
+#include <span>
 
 #ifdef USE_ESP32
 
@@ -93,6 +94,9 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   void set_config_bits(size_t index, uint8_t bits, uint8_t value);
   /// Changes several bytes of the settings at once
   void apply_config_patch(const ConfigPatch &patch);
+  /// Changes a number field of the settings to value: a bit field of one byte (mask, value = field * multiplier) or
+  /// a little endian field of several bytes (width)
+  void set_config_number(uint8_t index, uint8_t mask, uint8_t width, uint8_t multiplier, float value);
   /// Changes bits of an alarm entry: written with the next sync, like the settings
   void set_alarm_bits(size_t slot, size_t index, uint8_t bits, uint8_t value);
   /// Called with all alarm slots whenever the alarms were read from the clock. The alarms are read only if a
@@ -103,10 +107,11 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
     this->alarms_callback_.add(std::forward<F>(callback));
   }
 
-  /// Called with the settings frame (13 02 ...) whenever the settings were read from the clock
-  template<typename F> void add_on_config_callback(F &&callback) {
-    this->config_callback_.add(std::forward<F>(callback));
-  }
+#ifdef USE_QINGPING_CLOCK_CONFIG_PUBLISHER
+  /// Called with the settings frame (13 02 ...) whenever the settings were read from the clock. Generated from the
+  /// entities of the settings; the frame holds at least CONFIG_MIN_SIZE bytes.
+  HUB_PUBLISHER(config, std::span<const uint8_t>)
+#endif
 
  protected:
   struct StoredToken {
@@ -130,6 +135,7 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   void arm_optional_step_timeout_(const char *message);
   void request_config_(ClockState next);
   void write_config_(const uint8_t *config, uint16_t len);
+  void publish_config_(const uint8_t *config, uint16_t len);
   /// The changes and the UTC offset written by the running sync
   ConfigPatch writing_patch_() const;
   void schedule_changes_();
@@ -179,7 +185,6 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   ConfigPatch writing_changes_;
   /// UTC offset written by the running sync
   int32_t writing_offset_{0};
-  CallbackManager<void(const uint8_t *, size_t)> config_callback_;
 
   /// The alarms (about 400 bytes), allocated only if an alarm entity is configured
   struct Alarms {
