@@ -20,8 +20,8 @@ CONF_LANGUAGE = "language"
 QingpingClockFlagSelect = qingping_clock_ns.class_(
     "QingpingClockFlagSelect", select.Select, cg.Component
 )
-QingpingClockValueSelect = qingping_clock_ns.class_(
-    "QingpingClockValueSelect", select.Select, cg.Component
+QingpingClockByteSelect = qingping_clock_ns.class_(
+    "QingpingClockByteSelect", select.Select, cg.Component
 )
 
 # Bit of the flags byte (byte 5 of the settings), options for the bit cleared and set
@@ -31,14 +31,9 @@ FLAG_SELECTS = {
     CONF_LANGUAGE: (0x01, ["Chinese", "English"], "mdi:translate"),
 }
 
-# Field of the settings: byte, width, (option, value) pairs, icon
-VALUE_SELECTS = {
-    CONF_VOLUME: (
-        2,
-        1,
-        [(str(volume), volume) for volume in range(1, 6)],
-        "mdi:volume-high",
-    ),
+# Byte of the settings, value of the first option (the next options count up), options, icon
+BYTE_SELECTS = {
+    CONF_VOLUME: (2, 1, [str(volume) for volume in range(1, 6)], "mdi:volume-high"),
 }
 
 CONFIG_SCHEMA = QINGPING_CLOCK_COMPONENT_SCHEMA.extend(
@@ -53,11 +48,11 @@ CONFIG_SCHEMA = QINGPING_CLOCK_COMPONENT_SCHEMA.extend(
         },
         **{
             cv.Optional(key): select.select_schema(
-                QingpingClockValueSelect,
+                QingpingClockByteSelect,
                 icon=icon,
                 entity_category=ENTITY_CATEGORY_CONFIG,
             ).extend(cv.COMPONENT_SCHEMA)
-            for key, (_, _, _, icon) in VALUE_SELECTS.items()
+            for key, (_, _, _, icon) in BYTE_SELECTS.items()
         },
     }
 )
@@ -72,13 +67,10 @@ async def to_code(config):
             await cg.register_component(var, conf)
             cg.add(var.set_parent(hub))
             cg.add(var.set_flag(flag))
-    for key, (index, width, pairs, _) in VALUE_SELECTS.items():
+    for key, (index, first_value, options, _) in BYTE_SELECTS.items():
         if key in config:
             conf = config[key]
-            var = await select.new_select(
-                conf, options=[option for option, _ in pairs], fixed_options=True
-            )
+            var = await select.new_select(conf, options=options, fixed_options=True)
             await cg.register_component(var, conf)
             cg.add(var.set_parent(hub))
-            cg.add(var.set_field(index, width))
-            cg.add(var.set_values(cg.ArrayInitializer(*[value for _, value in pairs])))
+            cg.add(var.set_byte(index, first_value))

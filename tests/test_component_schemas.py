@@ -39,14 +39,16 @@ class TestConstants:
             "language",
         }
 
-    def test_value_selects(self):
-        assert set(qingping_clock_select.VALUE_SELECTS) == {"volume"}
-        for index, width, pairs, _ in qingping_clock_select.VALUE_SELECTS.values():
-            assert index >= 2
-            assert index + width <= 20
-            values = [value for _, value in pairs]
-            assert len(set(values)) == len(values)
-            assert all(0 <= value < (1 << (8 * width)) for value in values)
+    def test_byte_selects(self):
+        assert set(qingping_clock_select.BYTE_SELECTS) == {"volume"}
+        for (
+            index,
+            first_value,
+            options,
+            _,
+        ) in qingping_clock_select.BYTE_SELECTS.values():
+            assert 2 <= index < 20
+            assert first_value + len(options) <= 256
 
     def test_flag_selects_have_two_options(self):
         flags = [flag for flag, _, _ in qingping_clock_select.FLAG_SELECTS.values()]
