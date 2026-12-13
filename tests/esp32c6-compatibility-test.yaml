@@ -64,3 +64,5 @@ text_sensor:
     qingping_clock_id: clock0
     status:
       name: "${name} status"
+    firmware_version:
+      name: "${name} firmware version"

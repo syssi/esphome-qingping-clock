@@ -13,6 +13,7 @@ static constexpr uint8_t CONFIG_PREFIX = 0x13;
 static constexpr uint8_t CONFIG_READ = 0x02;
 static constexpr uint8_t CONFIG_WRITE = 0x01;
 static constexpr int32_t TIMEZONE_STEP_MINUTES = 6;
+static constexpr uint8_t FIRMWARE_COMMAND = 0x0D;
 
 AuthFrame build_auth_frame(uint8_t cmd, const Token &token) {
   AuthFrame frame{};
@@ -70,6 +71,26 @@ ConfigFrame build_config_frame(const uint8_t *config, size_t len, int32_t offset
   frame[CONFIG_TIMEZONE_MAGNITUDE] = timezone_magnitude(offset_minutes);
   frame[CONFIG_TIMEZONE_SIGN] = offset_minutes >= 0 ? 1 : 0;
   return frame;
+}
+
+bool parse_firmware_frame(const uint8_t *data, size_t len, char *version, size_t version_size) {
+  if (version_size == 0 || len < 3 || data[1] != FIRMWARE_COMMAND)
+    return false;
+  // The length byte counts the command byte and the version
+  const size_t payload_len = data[0] - 1u;
+  if (data[0] < 2 || len < 2 + payload_len)
+    return false;
+  size_t out = 0;
+  for (size_t i = 0; i < payload_len && out + 1 < version_size; i++) {
+    const uint8_t c = data[2 + i];
+    if (c == 0x00 || c == 0xFF)
+      break;
+    if (c < 0x20 || c > 0x7E)
+      return false;
+    version[out++] = static_cast<char>(c);
+  }
+  version[out] = '\0';
+  return out > 0;
 }
 
 const char *status_to_string(uint8_t status) {

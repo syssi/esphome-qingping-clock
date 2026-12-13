@@ -19,6 +19,7 @@ enum class ClockState : uint8_t {
   ENABLING_NOTIFY,   // enabling the notifications of the acknowledgement and settings characteristics
   PAIRING,           // 11 01 <token> sent, repeated until the clock is in pairing mode
   AUTHENTICATING,    // 11 02 <token> sent
+  READING_FIRMWARE,  // 01 0d sent, waiting for the firmware version
   SETTING_TIME,      // 05 09 <timestamp> sent
   READING_CONFIG,    // 01 02 sent, waiting for the settings
   WRITING_CONFIG,    // 13 01 ... sent with the current UTC offset
@@ -49,6 +50,7 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   void set_pairing_timeout(uint32_t timeout) { this->pairing_timeout_ = timeout; }
 
   SUB_TEXT_SENSOR(status)
+  SUB_TEXT_SENSOR(firmware_version)
 
   /// Connects to the clock and sets time and timezone
   void sync();
@@ -68,6 +70,7 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   void on_ack_(uint8_t cmd, uint8_t status);
   void on_config_(const uint8_t *data, uint16_t len);
   void send_auth_(uint8_t cmd);
+  void on_authenticated_();
   void send_time_();
   void request_config_(ClockState next);
   void write_(uint16_t handle, const uint8_t *data, uint16_t len);
@@ -88,6 +91,7 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   bool token_valid_{false};
   bool pairing_{false};
   bool sync_pending_{false};
+  bool firmware_version_read_{false};
 
   ClockState state_{ClockState::IDLE};
   uint8_t notifications_pending_{0};

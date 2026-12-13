@@ -76,6 +76,7 @@ void QingpingClock::dump_config() {
                 this->preference_key_, this->pairing_timeout_);
   LOG_UPDATE_INTERVAL(this);
   LOG_TEXT_SENSOR("  ", "Status", this->status_text_sensor_);
+  LOG_TEXT_SENSOR("  ", "Firmware version", this->firmware_version_text_sensor_);
 }
 
 void QingpingClock::update() { this->sync(); }
@@ -226,8 +227,17 @@ void QingpingClock::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_
       uint8_t cmd = 0;
       uint8_t status = 0;
       if (param->notify.handle == this->handle_ack_) {
-        if (parse_ack(data, len, &cmd, &status))
+        char version[FIRMWARE_VERSION_SIZE];
+        if (parse_ack(data, len, &cmd, &status)) {
           this->on_ack_(cmd, status);
+        } else if (this->state_ == ClockState::READING_FIRMWARE &&
+                   parse_firmware_frame(data, len, version, sizeof(version))) {
+          this->cancel_timeout(STEP_ID);
+          ESP_LOGI(TAG, "Firmware version: %s", version);
+          this->firmware_version_read_ = true;
+          PUBLISH_STATE(this->firmware_version_text_sensor_, version);
+          this->send_time_();
+        }
       } else if (param->notify.handle == this->handle_config_read_) {
         if (is_config_frame(data, len)) {
           this->on_config_(data, len);
@@ -333,7 +343,7 @@ void QingpingClock::on_ack_(uint8_t cmd, uint8_t status) {
       global_preferences->sync();
       this->token_valid_ = true;
     }
-    this->send_time_();
+    this->on_authenticated_();
     return;
   }
 
@@ -350,6 +360,21 @@ void QingpingClock::on_ack_(uint8_t cmd, uint8_t status) {
 void QingpingClock::send_auth_(uint8_t cmd) {
   const auto frame = build_auth_frame(cmd, this->token_);
   this->write_(this->handle_command_, frame.data(), frame.size());
+}
+
+void QingpingClock::on_authenticated_() {
+  if (this->firmware_version_text_sensor_ == nullptr || this->firmware_version_read_) {
+    this->send_time_();
+    return;
+  }
+  // Once per boot: the firmware changes only with an update in the app
+  this->state_ = ClockState::READING_FIRMWARE;
+  this->write_(this->handle_command_, FIRMWARE_REQUEST.data(), FIRMWARE_REQUEST.size());
+  this->set_timeout(STEP_ID, STEP_TIMEOUT_MS, [this]() {
+    // Not fatal, the time is set anyway
+    ESP_LOGW(TAG, "No answer to the firmware version request");
+    this->send_time_();
+  });
 }
 
 void QingpingClock::send_time_() {

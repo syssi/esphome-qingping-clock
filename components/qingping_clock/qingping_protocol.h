@@ -31,6 +31,12 @@ static constexpr uint8_t STATUS_FLASH_WRITE_ERROR = 0x07;
 static constexpr uint8_t STATUS_NOT_PAIRED = 0x08;
 static constexpr uint8_t STATUS_BUSY = 0x09;
 
+/// Written to the command characteristic (0x0001) to request the firmware version, answered on 0x0002 with
+/// 0b 0d <ASCII>
+static constexpr std::array<uint8_t, 2> FIRMWARE_REQUEST = {0x01, 0x0D};
+/// Size of a buffer which holds any firmware version, terminator included
+static constexpr size_t FIRMWARE_VERSION_SIZE = 32;
+
 /// Written to the config characteristic (0x000B) to request the settings, answered on 0x000C with 13 02 ...
 static constexpr std::array<uint8_t, 2> CONFIG_REQUEST = {0x01, 0x02};
 
@@ -64,6 +70,10 @@ bool config_has_timezone_offset(const uint8_t *config, size_t len, int32_t offse
 /// The settings frame to write (13 01 ...): the settings read from the clock with another UTC offset. All other
 /// settings (alarm duration, ringtone, ...) are written back unchanged. A short frame is padded with 0xFF.
 ConfigFrame build_config_frame(const uint8_t *config, size_t len, int32_t offset_minutes);
+
+/// Parses the firmware version frame <length> 0d <ASCII>, e.g. 1.0.1_0130. The first byte counts the bytes which
+/// follow it. The version is null-terminated, padding (0x00, 0xFF) is stripped.
+bool parse_firmware_frame(const uint8_t *data, size_t len, char *version, size_t version_size);
 
 /// Human readable status of an acknowledgement
 const char *status_to_string(uint8_t status);
