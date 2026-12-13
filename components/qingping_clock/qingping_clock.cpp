@@ -99,14 +99,8 @@ void QingpingClock::check_schedule_() {
   if (this->is_busy() || !this->token_valid_ || (this->set_time_ && !this->time_->now().is_valid()))
     return;
   if (this->sync_pending_) {
-    // After boot, after a failure or when the time was not valid yet
-    if (this->retry_due_) {
-      // A retry keeps counting
-      this->retry_due_ = false;
-      this->sync_();
-    } else {
-      this->sync();
-    }
+    // After boot, when the time was not valid yet or changes were made during a sync
+    this->sync();
     return;
   }
   if (this->set_time_ && this->synced_offset_valid_ && this->synced_offset_minutes_ != current_offset_minutes()) {
@@ -119,7 +113,6 @@ void QingpingClock::check_schedule_() {
 void QingpingClock::sync() {
   // Every sync requested by the user, the update interval or a change starts counting the retries anew
   this->retry_count_ = 0;
-  this->retry_due_ = false;
   this->cancel_timeout(RETRY_ID);
   this->sync_();
 }
@@ -850,8 +843,9 @@ void QingpingClock::fail_(const char *message, bool retry) {
   this->retry_count_++;
   ESP_LOGD(TAG, "Retry %" PRIu32 " in %" PRIu32 " s", this->retry_count_, RETRY_DELAY_MS / 1000);
   this->set_timeout(RETRY_ID, RETRY_DELAY_MS, [this]() {
-    this->retry_due_ = true;
-    this->sync_pending_ = true;
+    // A retry keeps counting; a sync running meanwhile was requested anew and counts from zero anyway
+    if (!this->is_busy())
+      this->sync_();
   });
 }
 

@@ -141,8 +141,6 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   bool set_time_{true};
   int32_t max_retries_{5};
   uint32_t retry_count_{0};
-  /// The pending sync is a retry
-  bool retry_due_{false};
 
   Token token_{};
   bool token_from_yaml_{false};
