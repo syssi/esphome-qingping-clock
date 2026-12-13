@@ -117,6 +117,7 @@ switch:
       name: "${name} night mode"
     alarms:
       name: "${name} alarms"
+    # The clock has 16 alarm slots (0-15): add up to 16 entries, each entity is optional
     alarm_slots:
       - slot: 0
         enabled:
@@ -137,6 +138,25 @@ switch:
           name: "${name} alarm 1 saturday"
         sunday:
           name: "${name} alarm 1 sunday"
+      - slot: 1
+        enabled:
+          name: "${name} alarm 2"
+        snooze:
+          name: "${name} alarm 2 snooze"
+        monday:
+          name: "${name} alarm 2 monday"
+        tuesday:
+          name: "${name} alarm 2 tuesday"
+        wednesday:
+          name: "${name} alarm 2 wednesday"
+        thursday:
+          name: "${name} alarm 2 thursday"
+        friday:
+          name: "${name} alarm 2 friday"
+        saturday:
+          name: "${name} alarm 2 saturday"
+        sunday:
+          name: "${name} alarm 2 sunday"
 
 datetime:
   - platform: qingping_clock
@@ -145,7 +165,11 @@ datetime:
       name: "${name} night start"
     night_end:
       name: "${name} night end"
+    # Up to 16 alarm slots (0-15), use the same slots as for the switches
     alarm_slots:
       - slot: 0
         time:
           name: "${name} alarm 1 time"
+      - slot: 1
+        time:
+          name: "${name} alarm 2 time"
