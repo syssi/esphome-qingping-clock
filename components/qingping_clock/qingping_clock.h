@@ -34,6 +34,18 @@ enum class ClockState : uint8_t {
   WAITING_SENSORS,   // waiting for the first live sensor data before disconnecting
 };
 
+/// The steps of a sync after the authentication, in this order. A step not needed is skipped.
+enum class SyncStep : uint8_t {
+  BATTERY,   // battery level, if the sensor is configured
+  FIRMWARE,  // firmware version, once per boot if the text sensor is configured
+  TIME,      // time, unless set_time is false
+  SETTINGS,  // read the settings, write the changes and the UTC offset, verify
+  ALARMS,    // read the alarms, write the changes, verify; if an alarm entity is configured
+  PREVIEW,   // play the ringtone, if requested
+  SENSORS,   // wait for the live sensor data, if a sensor is configured and none arrived yet
+  DONE,
+};
+
 /// Sets the time and the timezone of a Qingping CGD1 Bluetooth alarm clock.
 ///
 /// The clock receives the time in UTC and adds the UTC offset of its settings, so the offset is written whenever
@@ -110,25 +122,24 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   void on_ack_(uint8_t cmd, uint8_t status);
   void on_config_(const uint8_t *data, uint16_t len);
   void send_auth_(uint8_t cmd);
-  void on_authenticated_();
-  void read_firmware_();
-  void send_time_();
+  /// Starts the next step of the sync which is needed, finishes the sync after the last one
+  void next_step_();
+  /// Starts a step, false if it is not needed
+  bool start_step_(SyncStep step);
+  /// Timeout of a step whose failure does not fail the sync
+  void arm_optional_step_timeout_(const char *message);
   void request_config_(ClockState next);
   void write_config_(const uint8_t *config, uint16_t len);
   /// The changes and the UTC offset written by the running sync
   ConfigPatch writing_patch_() const;
-  void on_config_done_();
   void schedule_changes_();
   bool changes_pending_() const;
   void on_alarms_frame_(const uint8_t *data, uint16_t len);
   void on_alarms_read_();
   void write_next_alarm_(size_t slot);
   void on_alarm_ack_(uint8_t status);
-  void on_alarms_done_();
   bool sensors_used_() const { return this->temperature_sensor_ != nullptr || this->humidity_sensor_ != nullptr; }
   void on_sensor_frame_(const uint8_t *data, uint16_t len);
-  /// Waits for the live sensor data if none was received yet, then finishes
-  void complete_();
   void write_(uint16_t handle, const uint8_t *data, uint16_t len);
   void arm_step_timeout_(const char *message);
   void finish_();
@@ -153,6 +164,7 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   bool firmware_version_read_{false};
 
   ClockState state_{ClockState::IDLE};
+  SyncStep step_{SyncStep::DONE};
   uint8_t notifications_pending_{0};
   int32_t synced_offset_minutes_{0};
   bool synced_offset_valid_{false};

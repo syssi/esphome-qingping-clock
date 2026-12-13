@@ -324,7 +324,7 @@ void QingpingClock::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_
           ESP_LOGI(TAG, "Firmware version: %s", version);
           this->firmware_version_read_ = true;
           PUBLISH_STATE(this->firmware_version_text_sensor_, version);
-          this->send_time_();
+          this->next_step_();
         }
       } else if (this->handle_sensor_ != 0 && param->notify.handle == this->handle_sensor_) {
         this->on_sensor_frame_(data, len);
@@ -342,7 +342,7 @@ void QingpingClock::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_
           if (status != STATUS_OK) {
             ESP_LOGW(TAG, "Playing the ringtone failed: %s", status_to_string(status));
           }
-          this->complete_();
+          this->next_step_();
         } else if (parse_ack(data, len, &cmd, &status) && this->state_ == ClockState::WRITING_CONFIG) {
           // The settings were written
           if (status != STATUS_OK) {
@@ -367,7 +367,7 @@ void QingpingClock::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_
       } else {
         ESP_LOGW(TAG, "Reading the battery level failed, status %d", param->read.status);
       }
-      this->read_firmware_();
+      this->next_step_();
       break;
     }
 
@@ -476,7 +476,8 @@ void QingpingClock::on_ack_(uint8_t cmd, uint8_t status) {
       global_preferences->sync();
       this->token_valid_ = true;
     }
-    this->on_authenticated_();
+    this->step_ = SyncStep::BATTERY;
+    this->next_step_();
     return;
   }
 
@@ -486,7 +487,7 @@ void QingpingClock::on_ack_(uint8_t cmd, uint8_t status) {
       this->fail_("Setting the time failed");
       return;
     }
-    this->request_config_(ClockState::READING_CONFIG);
+    this->next_step_();
   }
 }
 
@@ -495,52 +496,102 @@ void QingpingClock::send_auth_(uint8_t cmd) {
   this->write_(this->handle_command_, frame.data(), frame.size());
 }
 
-void QingpingClock::on_authenticated_() {
-  if (this->handle_battery_ == 0) {
-    this->read_firmware_();
-    return;
+void QingpingClock::next_step_() {
+  this->cancel_timeout(STEP_ID);
+  while (this->step_ != SyncStep::DONE) {
+    const SyncStep step = this->step_;
+    this->step_ = static_cast<SyncStep>(static_cast<uint8_t>(step) + 1);
+    if (this->start_step_(step))
+      return;  // The answer (or the timeout of an optional step) calls next_step_() again
   }
-  this->state_ = ClockState::READING_BATTERY;
-  auto status = esp_ble_gattc_read_char(this->parent()->get_gattc_if(), this->parent()->get_conn_id(),
-                                        this->handle_battery_, ESP_GATT_AUTH_REQ_NONE);
-  if (status != ESP_OK) {
-    ESP_LOGW(TAG, "Reading the battery level failed, error %d", status);
-    this->read_firmware_();
-    return;
-  }
-  this->set_timeout(STEP_ID, STEP_TIMEOUT_MS, [this]() {
-    // Not fatal, the clock is set anyway
-    ESP_LOGW(TAG, "No answer to the battery level request");
-    this->read_firmware_();
-  });
+  this->finish_();
 }
 
-void QingpingClock::read_firmware_() {
-  if (this->firmware_version_text_sensor_ == nullptr || this->firmware_version_read_) {
-    this->send_time_();
-    return;
+bool QingpingClock::start_step_(SyncStep step) {
+  switch (step) {
+    case SyncStep::BATTERY: {
+      if (this->handle_battery_ == 0)
+        return false;
+      this->state_ = ClockState::READING_BATTERY;
+      auto status = esp_ble_gattc_read_char(this->parent()->get_gattc_if(), this->parent()->get_conn_id(),
+                                            this->handle_battery_, ESP_GATT_AUTH_REQ_NONE);
+      if (status != ESP_OK) {
+        ESP_LOGW(TAG, "Reading the battery level failed, error %d", status);
+        return false;
+      }
+      this->arm_optional_step_timeout_("No answer to the battery level request");
+      return true;
+    }
+
+    case SyncStep::FIRMWARE:
+      // Once per boot: the firmware changes only with an update in the app
+      if (this->firmware_version_text_sensor_ == nullptr || this->firmware_version_read_)
+        return false;
+      this->state_ = ClockState::READING_FIRMWARE;
+      this->write_(this->handle_command_, FIRMWARE_REQUEST.data(), FIRMWARE_REQUEST.size());
+      this->arm_optional_step_timeout_("No answer to the firmware version request");
+      return true;
+
+    case SyncStep::TIME: {
+      if (!this->set_time_)
+        return false;
+      const uint32_t timestamp = this->time_->now().timestamp;
+      ESP_LOGD(TAG, "Setting the time to %" PRIu32, timestamp);
+      this->state_ = ClockState::SETTING_TIME;
+      const auto frame = build_time_frame(timestamp);
+      this->write_(this->handle_command_, frame.data(), frame.size());
+      this->arm_step_timeout_("No answer to the time");
+      return true;
+    }
+
+    case SyncStep::SETTINGS:
+      this->request_config_(ClockState::READING_CONFIG);
+      return true;
+
+    case SyncStep::ALARMS:
+      if (this->alarms_ == nullptr)
+        return false;
+      this->state_ = ClockState::READING_ALARMS;
+      this->alarm_slot_ = 0;
+      this->write_(this->handle_config_write_, ALARMS_REQUEST.data(), ALARMS_REQUEST.size());
+      this->arm_step_timeout_("Reading the alarms timed out");
+      return true;
+
+    case SyncStep::PREVIEW: {
+      if (!this->preview_pending_)
+        return false;
+      this->preview_pending_ = false;
+      ESP_LOGI(TAG, "Playing the ringtone at volume %u", this->volume_);
+      this->state_ = ClockState::PREVIEWING;
+      const auto frame = build_ringtone_preview_frame(this->volume_);
+      this->write_(this->handle_config_write_, frame.data(), frame.size());
+      this->arm_optional_step_timeout_("No answer to the ringtone preview");
+      return true;
+    }
+
+    case SyncStep::SENSORS:
+      // The clock pushes the live sensor data about a second after the authentication
+      if (this->handle_sensor_ == 0 || this->sensor_received_)
+        return false;
+      this->state_ = ClockState::WAITING_SENSORS;
+      this->set_timeout(STEP_ID, SENSOR_WAIT_MS, [this]() {
+        ESP_LOGW(TAG, "No live sensor data received");
+        this->next_step_();
+      });
+      return true;
+
+    case SyncStep::DONE:
+      break;
   }
-  // Once per boot: the firmware changes only with an update in the app
-  this->state_ = ClockState::READING_FIRMWARE;
-  this->write_(this->handle_command_, FIRMWARE_REQUEST.data(), FIRMWARE_REQUEST.size());
-  this->set_timeout(STEP_ID, STEP_TIMEOUT_MS, [this]() {
-    // Not fatal, the time is set anyway
-    ESP_LOGW(TAG, "No answer to the firmware version request");
-    this->send_time_();
-  });
+  return false;
 }
 
-void QingpingClock::send_time_() {
-  if (!this->set_time_) {
-    this->request_config_(ClockState::READING_CONFIG);
-    return;
-  }
-  const uint32_t timestamp = this->time_->now().timestamp;
-  ESP_LOGD(TAG, "Setting the time to %" PRIu32, timestamp);
-  this->state_ = ClockState::SETTING_TIME;
-  const auto frame = build_time_frame(timestamp);
-  this->write_(this->handle_command_, frame.data(), frame.size());
-  this->arm_step_timeout_("No answer to the time");
+void QingpingClock::arm_optional_step_timeout_(const char *message) {
+  // Not fatal, the clock is set anyway
+  this->set_timeout(STEP_ID, STEP_TIMEOUT_MS, [this, message]() {
+    ESP_LOGW(TAG, "%s", message);
+    this->next_step_();
+  });
 }
 
 void QingpingClock::request_config_(ClockState next) {
@@ -576,19 +627,8 @@ void QingpingClock::on_config_(const uint8_t *data, uint16_t len) {
       return;
     }
     this->writing_changes_ = ConfigPatch{};
-    this->on_config_done_();
+    this->next_step_();
   }
-}
-
-void QingpingClock::on_config_done_() {
-  if (this->alarms_ != nullptr) {
-    this->state_ = ClockState::READING_ALARMS;
-    this->alarm_slot_ = 0;
-    this->write_(this->handle_config_write_, ALARMS_REQUEST.data(), ALARMS_REQUEST.size());
-    this->arm_step_timeout_("Reading the alarms timed out");
-    return;
-  }
-  this->on_alarms_done_();
 }
 
 void QingpingClock::on_alarms_frame_(const uint8_t *data, uint16_t len) {
@@ -628,7 +668,7 @@ void QingpingClock::on_alarms_read_() {
     }
   }
   this->alarms_->writing = AlarmPatches{};
-  this->on_alarms_done_();
+  this->next_step_();
 }
 
 void QingpingClock::write_next_alarm_(size_t slot) {
@@ -656,7 +696,7 @@ void QingpingClock::write_next_alarm_(size_t slot) {
     return;
   }
   this->alarms_->writing = AlarmPatches{};
-  this->on_alarms_done_();
+  this->next_step_();
 }
 
 void QingpingClock::on_alarm_ack_(uint8_t status) {
@@ -668,23 +708,6 @@ void QingpingClock::on_alarm_ack_(uint8_t status) {
     return;
   }
   this->write_next_alarm_(this->alarm_slot_ + 1);
-}
-
-void QingpingClock::on_alarms_done_() {
-  if (!this->preview_pending_) {
-    this->complete_();
-    return;
-  }
-  this->preview_pending_ = false;
-  ESP_LOGI(TAG, "Playing the ringtone at volume %u", this->volume_);
-  this->state_ = ClockState::PREVIEWING;
-  const auto frame = build_ringtone_preview_frame(this->volume_);
-  this->write_(this->handle_config_write_, frame.data(), frame.size());
-  this->set_timeout(STEP_ID, STEP_TIMEOUT_MS, [this]() {
-    // Not fatal, the settings were written anyway
-    ESP_LOGW(TAG, "No answer to the ringtone preview");
-    this->complete_();
-  });
 }
 
 void QingpingClock::write_config_(const uint8_t *config, uint16_t len) {
@@ -699,7 +722,7 @@ void QingpingClock::write_config_(const uint8_t *config, uint16_t len) {
 
   if (config_matches(config, len, patch)) {
     this->writing_changes_ = ConfigPatch{};
-    this->on_config_done_();
+    this->next_step_();
     return;
   }
 
@@ -758,23 +781,8 @@ void QingpingClock::on_sensor_frame_(const uint8_t *data, uint16_t len) {
     this->temperature_sensor_->publish_state(temperature);
   if (this->humidity_sensor_ != nullptr)
     this->humidity_sensor_->publish_state(humidity);
-  if (this->state_ == ClockState::WAITING_SENSORS) {
-    this->cancel_timeout(STEP_ID);
-    this->finish_();
-  }
-}
-
-void QingpingClock::complete_() {
-  if (this->handle_sensor_ == 0 || this->sensor_received_) {
-    this->finish_();
-    return;
-  }
-  this->state_ = ClockState::WAITING_SENSORS;
-  this->set_timeout(STEP_ID, SENSOR_WAIT_MS, [this]() {
-    // Not fatal, the clock was set anyway
-    ESP_LOGW(TAG, "No live sensor data received");
-    this->finish_();
-  });
+  if (this->state_ == ClockState::WAITING_SENSORS)
+    this->next_step_();
 }
 
 void QingpingClock::finish_() {
