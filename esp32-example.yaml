@@ -4,6 +4,8 @@ substitutions:
   device_description: "Set time and timezone of a Qingping CGD1 Bluetooth alarm clock"
   external_components_source: github://syssi/esphome-qingping-clock@main
   mac_address: 58:2D:34:00:00:00
+  # Mi Home bindkey of the clock, decrypts the advertisements of the xiaomi_cgd1 sensor (not the token below)
+  bindkey: "00112233445566778899aabbccddeeff"
 
 esphome:
   name: ${name}
@@ -179,13 +181,24 @@ datetime:
         time:
           name: "alarm 2 time"
 
-# Temperature and humidity are received with every sync only (daily by default). The passive xiaomi_cgd1 sensor
-# (https://esphome.io/components/sensor/xiaomi_ble/) is recommended instead: it receives temperature, humidity
-# and the battery level from the advertisements, every few seconds and without connecting to the clock.
 sensor:
-  - platform: qingping_clock
-    qingping_clock_id: clock0
+  # Recommended for live values: the passive xiaomi_cgd1 sensor (https://esphome.io/components/sensor/xiaomi_ble/)
+  # receives temperature, humidity and the battery level from the advertisements, every few seconds and without
+  # connecting to the clock
+  - platform: xiaomi_cgd1
+    mac_address: ${mac_address}
+    bindkey: ${bindkey}
     temperature:
       name: "temperature"
     humidity:
       name: "humidity"
+    battery_level:
+      name: "battery level"
+
+  # Received with every sync only (daily by default)
+  - platform: qingping_clock
+    qingping_clock_id: clock0
+    temperature:
+      name: "synced temperature"
+    humidity:
+      name: "synced humidity"
