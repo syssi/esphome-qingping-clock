@@ -8,6 +8,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import esphome.config_validation as cv  # noqa: E402
+from esphome.core import ID  # noqa: E402
+import esphome.final_validate as fv  # noqa: E402
 
 from components import qingping_clock  # noqa: E402
 import components.qingping_clock.button as qingping_clock_button  # noqa: E402
@@ -171,3 +173,28 @@ class TestAlarmSlots:
     def test_rejects_a_slot_twice(self):
         with pytest.raises(cv.Invalid, match="once"):
             self.schema([{"slot": 1}, {"slot": 1}])
+
+
+class TestAutoConnect:
+    @staticmethod
+    def validate(client):
+        clock = {"ble_client_id": ID("client0", is_declaration=False)}
+        full_config = {
+            "ble_client": [{"id": ID("client0", is_declaration=True), **client}]
+        }
+        token = fv.full_config.set(full_config)
+        try:
+            return qingping_clock.validate_auto_connect(clock)
+        finally:
+            fv.full_config.reset(token)
+
+    def test_accepts_auto_connect_false(self):
+        self.validate({"auto_connect": False})
+
+    def test_rejects_auto_connect_true(self):
+        with pytest.raises(cv.Invalid, match="auto_connect: false"):
+            self.validate({"auto_connect": True})
+
+    def test_rejects_the_default_of_auto_connect(self):
+        with pytest.raises(cv.Invalid, match="auto_connect: false"):
+            self.validate({})

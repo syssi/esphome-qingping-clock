@@ -4,6 +4,7 @@ from esphome.components import ble_client, time
 from esphome.components.const import CONF_SLOT
 import esphome.config_validation as cv
 from esphome.const import CONF_ID, CONF_TIME_ID, CONF_TIMEOUT
+import esphome.final_validate as fv
 from esphome.helpers import fnv1_hash
 from esphome.types import ConfigType
 
@@ -62,6 +63,24 @@ def alarm_slots_schema(schema):
         ),
         validate_unique,
     )
+
+
+def validate_auto_connect(config) -> None:
+    """The component connects for a sync only and disconnects afterwards: the BLE client must not keep the
+    connection open. auto_connect defaults to true, so it has to be set to false explicitly."""
+    client_id = config[ble_client.CONF_BLE_CLIENT_ID]
+    for client in fv.full_config.get().get("ble_client", []):
+        if client[CONF_ID] == client_id and client.get(
+            ble_client.CONF_AUTO_CONNECT, True
+        ):
+            raise cv.Invalid(
+                f"The ble_client '{client_id}' of the clock must be configured with 'auto_connect: false', "
+                "the clock is connected for a sync only",
+                path=[ble_client.CONF_BLE_CLIENT_ID],
+            )
+
+
+FINAL_VALIDATE_SCHEMA = validate_auto_connect
 
 
 QINGPING_CLOCK_COMPONENT_SCHEMA = cv.Schema(
