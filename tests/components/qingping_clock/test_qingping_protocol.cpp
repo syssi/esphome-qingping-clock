@@ -354,6 +354,17 @@ TEST(QingpingClockSensors, RejectsOtherFrames) {
   EXPECT_FALSE(parse_sensor_frame(short_frame.data(), short_frame.size(), &temperature, &humidity));
 }
 
+TEST(QingpingClockSensors, ParsesTheBatteryLevel) {
+  // Read from 0x2A19 (handle 0x0011) of the test clock
+  const std::vector<uint8_t> captured{99};
+  uint8_t level = 0;
+  ASSERT_TRUE(parse_battery_level(captured.data(), captured.size(), &level));
+  EXPECT_EQ(level, 99);
+  const std::vector<uint8_t> invalid{101};
+  EXPECT_FALSE(parse_battery_level(invalid.data(), invalid.size(), &level));
+  EXPECT_FALSE(parse_battery_level(captured.data(), 0, &level));
+}
+
 TEST(QingpingClockFirmware, ParsesTheCapturedVersion) {
   const std::vector<uint8_t> frame{0x0b, 0x0d, 0x31, 0x2e, 0x30, 0x2e, 0x31, 0x5f, 0x30, 0x31, 0x33, 0x30};
   char version[FIRMWARE_VERSION_SIZE];

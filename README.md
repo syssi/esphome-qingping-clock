@@ -27,10 +27,11 @@ source and is corrected every day.
 * Night mode: on/off, start and end of the night brightness
 * Sound: volume, alarm duration, the name of the ringtone and a button to play it
 * Temperature and humidity, received while the clock is connected (with every sync)
+* Battery level, read from the battery service with every sync (only if configured)
 * Alarms: a switch for all alarms and, per alarm slot (0-15), on/off, time, snooze and the days of the week
 * Connects only while syncing, so the battery of the clock and the BLE connection slot of the ESP32 are spared
-* The temperature and humidity of this component are updated with every sync only. For frequent values and the
-  battery level combine it with the passive [`xiaomi_cgd1`](https://esphome.io/components/sensor/xiaomi_ble/) sensor
+* The temperature and humidity of this component are updated with every sync only. For frequent values combine
+  it with the passive [`xiaomi_cgd1`](https://esphome.io/components/sensor/xiaomi_ble/) sensor
 
 ## Requirements
 
@@ -196,6 +197,8 @@ sensor:
       name: "temperature"
     humidity:
       name: "humidity"
+    battery_level:
+      name: "battery level"
 
 datetime:
   - platform: qingping_clock

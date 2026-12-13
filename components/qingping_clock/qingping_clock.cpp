@@ -23,6 +23,8 @@ static constexpr uint16_t CHAR_ACK = 0x0002;
 static constexpr uint16_t CHAR_CONFIG_WRITE = 0x000B;
 static constexpr uint16_t CHAR_CONFIG_READ = 0x000C;
 static constexpr uint16_t CHAR_SENSOR = 0x0100;
+static constexpr uint16_t SERVICE_BATTERY = 0x180F;
+static constexpr uint16_t CHAR_BATTERY_LEVEL = 0x2A19;
 /// How long the sync waits for the live sensor data before disconnecting
 static constexpr uint32_t SENSOR_WAIT_MS = 5000;
 
@@ -87,6 +89,7 @@ void QingpingClock::dump_config() {
   LOG_TEXT_SENSOR("  ", "Ringtone", this->ringtone_text_sensor_);
   LOG_SENSOR("  ", "Temperature", this->temperature_sensor_);
   LOG_SENSOR("  ", "Humidity", this->humidity_sensor_);
+  LOG_SENSOR("  ", "Battery level", this->battery_level_sensor_);
 }
 
 void QingpingClock::update() { this->sync(); }
@@ -343,6 +346,21 @@ void QingpingClock::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_
       break;
     }
 
+    case ESP_GATTC_READ_CHAR_EVT: {
+      if (this->state_ != ClockState::READING_BATTERY || param->read.handle != this->handle_battery_)
+        break;
+      this->cancel_timeout(STEP_ID);
+      uint8_t level = 0;
+      if (param->read.status == ESP_GATT_OK && parse_battery_level(param->read.value, param->read.value_len, &level)) {
+        ESP_LOGD(TAG, "Battery level: %u %%", level);
+        this->battery_level_sensor_->publish_state(level);
+      } else {
+        ESP_LOGW(TAG, "Reading the battery level failed, status %d", param->read.status);
+      }
+      this->read_firmware_();
+      break;
+    }
+
     case ESP_GATTC_DISCONNECT_EVT: {
       if (this->state_ == ClockState::CONNECTING)
         break;
@@ -379,6 +397,17 @@ bool QingpingClock::find_handles_(esp_gatt_if_t gattc_if) {
   ok &= find(CHAR_CONFIG_WRITE, &this->handle_config_write_);
   ok &= find(CHAR_CONFIG_READ, &this->handle_config_read_);
   this->handle_sensor_ = 0;
+  this->handle_battery_ = 0;
+  if (ok && this->battery_level_sensor_ != nullptr) {
+    // Looked up now: the BLE client releases the services once the connection is established
+    auto *chr = this->parent()->get_characteristic(espbt::ESPBTUUID::from_uint16(SERVICE_BATTERY),
+                                                   espbt::ESPBTUUID::from_uint16(CHAR_BATTERY_LEVEL));
+    if (chr != nullptr) {
+      this->handle_battery_ = chr->handle;
+    } else {
+      ESP_LOGW(TAG, "Battery level characteristic not found");
+    }
+  }
   if (ok && this->sensors_used_() && !find(CHAR_SENSOR, &this->handle_sensor_)) {
     // Not fatal, the clock is set anyway
     this->handle_sensor_ = 0;
@@ -457,6 +486,26 @@ void QingpingClock::send_auth_(uint8_t cmd) {
 }
 
 void QingpingClock::on_authenticated_() {
+  if (this->handle_battery_ == 0) {
+    this->read_firmware_();
+    return;
+  }
+  this->state_ = ClockState::READING_BATTERY;
+  auto status = esp_ble_gattc_read_char(this->parent()->get_gattc_if(), this->parent()->get_conn_id(),
+                                        this->handle_battery_, ESP_GATT_AUTH_REQ_NONE);
+  if (status != ESP_OK) {
+    ESP_LOGW(TAG, "Reading the battery level failed, error %d", status);
+    this->read_firmware_();
+    return;
+  }
+  this->set_timeout(STEP_ID, STEP_TIMEOUT_MS, [this]() {
+    // Not fatal, the clock is set anyway
+    ESP_LOGW(TAG, "No answer to the battery level request");
+    this->read_firmware_();
+  });
+}
+
+void QingpingClock::read_firmware_() {
   if (this->firmware_version_text_sensor_ == nullptr || this->firmware_version_read_) {
     this->send_time_();
     return;
