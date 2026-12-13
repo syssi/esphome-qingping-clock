@@ -187,6 +187,36 @@ TEST(QingpingClockConfig, ChangesTheBacklightDuration) {
   EXPECT_EQ(frame[CONFIG_BRIGHTNESS], 0x1a);
 }
 
+TEST(QingpingClockNightMode, ReadsTheCapturedWindowAsOff) {
+  // Captured: 00:00-00:01, written by the app with the night mode off
+  NightWindow window{};
+  ASSERT_TRUE(config_night_window(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), &window));
+  EXPECT_EQ(window.start_hour, 0);
+  EXPECT_EQ(window.start_minute, 0);
+  EXPECT_EQ(window.end_hour, 0);
+  EXPECT_EQ(window.end_minute, 1);
+  EXPECT_FALSE(night_window_enabled(window));
+}
+
+TEST(QingpingClockNightMode, TreatsOnlyOneMinuteWindowsAsOff) {
+  EXPECT_FALSE(night_window_enabled({21, 0, 21, 1}));  // Qingping+
+  EXPECT_FALSE(night_window_enabled({23, 59, 0, 0}));  // across midnight
+  EXPECT_TRUE(night_window_enabled({22, 0, 7, 0}));
+  EXPECT_TRUE(night_window_enabled({7, 0, 7, 0}));  // the whole day
+  EXPECT_TRUE(night_window_enabled({0, 1, 0, 0}));  // all but one minute
+}
+
+TEST(QingpingClockNightMode, WritesTheWindowOnly) {
+  ConfigPatch patch;
+  set_night_window(&patch, {22, 30, 6, 45});
+  const auto frame = build_config_frame(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), patch);
+  EXPECT_EQ(frame, (ConfigFrame{0x13, 0x01, 0x01, 0x58, 0x02, 0x01, 0x0a, 0x0a, 0x1a, 22,
+                                30,   6,    45,   0x01, 0x00, 0xff, 0x6e, 0x70, 0xb6, 0x59}));
+
+  set_night_window(&patch, NIGHT_MODE_OFF);
+  EXPECT_TRUE(config_matches(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), patch));
+}
+
 TEST(QingpingClockFirmware, ParsesTheCapturedVersion) {
   const std::vector<uint8_t> frame{0x0b, 0x0d, 0x31, 0x2e, 0x30, 0x2e, 0x31, 0x5f, 0x30, 0x31, 0x33, 0x30};
   char version[FIRMWARE_VERSION_SIZE];

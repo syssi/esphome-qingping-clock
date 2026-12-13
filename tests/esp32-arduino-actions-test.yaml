@@ -90,3 +90,19 @@ number:
       name: "${name} brightness night"
     backlight_duration:
       name: "${name} backlight duration"
+
+switch:
+  - platform: qingping_clock
+    qingping_clock_id: clock0
+    night_mode:
+      name: "${name} night mode"
+      default_start: "21:30"
+      default_end: "06:15"
+
+datetime:
+  - platform: qingping_clock
+    qingping_clock_id: clock0
+    night_start:
+      name: "${name} night start"
+    night_end:
+      name: "${name} night end"

@@ -135,11 +135,11 @@ Captured example:
 | 5 | `01` | Flags. ✔ Bit 0: language of the weekday (0: Chinese, e.g. 星期日, 1: English, e.g. `SUN`). ✔ Bit 1: 12 hour format when set (18:20 is shown as `06:20`, without AM/PM). ✔ Bit 2: °F when set. ◐ Bit 4: alarms off when set |
 | 6 | `0a` | ✔ **UTC offset magnitude in 6 minute steps** (`0a`: 60 min, `14`: 120 min) |
 | 7 | `0a` | ✔ Backlight duration in seconds after a tap (3, 10 and 30 s verified). Other projects allow 1-30 or 0-60 |
-| 8 | `1a` | Brightness of the backlight in 10 % steps. ✔ High nibble: day ÷ 10 (0: the backlight stays off). ◐ Low nibble: night ÷ 10, used during the night window (bytes 9-12) |
-| 9-10 | `00 00` | ◐ Night mode start (hour, minute) |
-| 11-12 | `00 01` | ◐ Night mode end (hour, minute) |
+| 8 | `1a` | Brightness of the backlight in 10 % steps. ✔ High nibble: day ÷ 10 (0: the backlight stays off). ✔ Low nibble: night ÷ 10, used within the night window (bytes 9-12) |
+| 9-10 | `00 00` | ✔ Start of the night window (hour, minute), inclusive |
+| 11-12 | `00 01` | ✔ End of the night window (hour, minute). ✔ A window of one minute (`00:00`-`00:01`) is how the apps turn the night mode off; the night brightness applies within the window only. ◐ The same start and end means the whole day |
 | 13 | `01` | ✔ **Sign of the UTC offset** (1: plus, 0: minus) |
-| 14 | `00` | ◐ Night mode on/off |
+| 14 | `00` | ◐ Night mode flag, the sources disagree on its meaning (ov1d1u: 1 = on, clOwOck: 1 = off). `00` on the test clock with the night mode off; the firmware applies the window regardless, so this component keeps the byte unchanged |
 | 15 | `ff` | reserved |
 | 16-19 | `6e 70 b6 59` | ◐ Ringtone signature (`6e 70 b6 59`: Lively Piano) |
 

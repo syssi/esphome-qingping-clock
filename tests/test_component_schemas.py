@@ -11,8 +11,10 @@ import esphome.config_validation as cv  # noqa: E402
 
 from components import qingping_clock  # noqa: E402
 import components.qingping_clock.button as qingping_clock_button  # noqa: E402
+import components.qingping_clock.datetime as qingping_clock_datetime  # noqa: E402
 import components.qingping_clock.number as qingping_clock_number  # noqa: E402
 import components.qingping_clock.select as qingping_clock_select  # noqa: E402
+import components.qingping_clock.switch as qingping_clock_switch  # noqa: E402
 import components.qingping_clock.text_sensor as qingping_clock_text_sensor  # noqa: E402
 
 
@@ -65,6 +67,17 @@ class TestConstants:
         assert qingping_clock_number.mask_shift(0x0F) == 0
         assert qingping_clock_number.mask_shift(0xFF) == 0
 
+    def test_switches(self):
+        assert qingping_clock_switch.SWITCHES == ["night_mode"]
+
+    def test_times(self):
+        assert {
+            key: index for key, (index, _) in qingping_clock_datetime.TIMES.items()
+        } == {
+            "night_start": 9,
+            "night_end": 11,
+        }
+
     def test_text_sensors(self):
         assert qingping_clock_text_sensor.TEXT_SENSORS == ["status", "firmware_version"]
 
@@ -95,3 +108,20 @@ class TestTokenValidation:
     def test_rejects_all_zeros(self):
         with pytest.raises(cv.Invalid, match="zeros"):
             qingping_clock.validate_token("0" * 32)
+
+
+class TestNightModeWindow:
+    @staticmethod
+    def window(start, end):
+        return {
+            "default_start": cv.time_of_day(start),
+            "default_end": cv.time_of_day(end),
+        }
+
+    def test_accepts_a_window(self):
+        qingping_clock_switch.validate_window(self.window("22:00", "07:00"))
+        qingping_clock_switch.validate_window(self.window("07:00", "07:00"))
+
+    def test_rejects_a_window_of_one_minute(self):
+        with pytest.raises(cv.Invalid, match="one minute"):
+            qingping_clock_switch.validate_window(self.window("23:59", "00:00"))

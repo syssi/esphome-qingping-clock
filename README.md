@@ -24,6 +24,7 @@ source and is corrected every day.
 * Firmware version of the clock
 * Display settings: 12/24 hour format, temperature unit (°C/°F) and language (English/Chinese)
 * Brightness at day and at night, duration of the backlight
+* Night mode: on/off, start and end of the night brightness
 * Connects only while syncing, so the battery of the clock and the BLE connection slot of the ESP32 are spared
 * Can be combined with the passive [`xiaomi_cgd1`](https://esphome.io/components/sensor/xiaomi_ble/) sensor to
   receive temperature, humidity and battery level
@@ -138,7 +139,28 @@ number:
       name: "clock brightness night"
     backlight_duration:
       name: "clock backlight duration"
+
+switch:
+  - platform: qingping_clock
+    qingping_clock_id: clock0
+    night_mode:
+      name: "clock night mode"
+      # Written when the night mode is turned on and the clock had no window in use yet
+      default_start: "22:00"
+      default_end: "07:00"
+
+datetime:
+  - platform: qingping_clock
+    qingping_clock_id: clock0
+    night_start:
+      name: "clock night start"
+    night_end:
+      name: "clock night end"
 ```
+
+The clock has no night mode switch of its own: the night brightness applies from `night_start` to `night_end`.
+Like the apps, the night mode switch turns the night mode off by writing a window of one minute (00:00-00:01) and
+turns it on by writing the last window in use.
 
 The settings are read from the clock with every sync. Changing a select or a number connects to the clock and
 writes the setting right away; all other settings of the clock are kept. The entity shows the new value once the
