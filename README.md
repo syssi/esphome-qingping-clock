@@ -23,6 +23,7 @@ source and is corrected every day.
 * Pairing with a button: no app and no sniffing needed
 * Firmware version of the clock
 * Display settings: 12/24 hour format, temperature unit (°C/°F) and language (English/Chinese)
+* Brightness at day and at night, duration of the backlight
 * Connects only while syncing, so the battery of the clock and the BLE connection slot of the ESP32 are spared
 * Can be combined with the passive [`xiaomi_cgd1`](https://esphome.io/components/sensor/xiaomi_ble/) sensor to
   receive temperature, humidity and battery level
@@ -127,11 +128,21 @@ select:
       name: "clock temperature unit"
     language:
       name: "clock language"
+
+number:
+  - platform: qingping_clock
+    qingping_clock_id: clock0
+    brightness_day:
+      name: "clock brightness day"
+    brightness_night:
+      name: "clock brightness night"
+    backlight_duration:
+      name: "clock backlight duration"
 ```
 
-The settings are read from the clock with every sync. Changing a select connects to the clock and writes the
-setting right away; all other settings of the clock are kept. The select shows the new value once the clock
-confirmed it.
+The settings are read from the clock with every sync. Changing a select or a number connects to the clock and
+writes the setting right away; all other settings of the clock are kept. The entity shows the new value once the
+clock confirmed it.
 
 ### Configuration variables
 

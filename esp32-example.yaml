@@ -89,3 +89,13 @@ select:
       name: "${name} temperature unit"
     language:
       name: "${name} language"
+
+number:
+  - platform: qingping_clock
+    qingping_clock_id: clock0
+    brightness_day:
+      name: "${name} brightness day"
+    brightness_night:
+      name: "${name} brightness night"
+    backlight_duration:
+      name: "${name} backlight duration"

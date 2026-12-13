@@ -43,6 +43,8 @@ static constexpr std::array<uint8_t, 2> CONFIG_REQUEST = {0x01, 0x02};
 // Byte offsets of the settings frame (13 02 when read, 13 01 when written)
 static constexpr size_t CONFIG_TIMEZONE_MAGNITUDE = 6;  // offset from UTC in 6 minute steps
 static constexpr size_t CONFIG_FLAGS = 5;               // see FLAG_*
+static constexpr size_t CONFIG_BACKLIGHT = 7;           // duration of the backlight in seconds
+static constexpr size_t CONFIG_BRIGHTNESS = 8;          // high nibble: day, low nibble: night, in 10 % steps
 static constexpr size_t CONFIG_TIMEZONE_SIGN = 13;      // 1: east of UTC (or UTC), 0: west of UTC
 
 // Bits of the flags byte (CONFIG_FLAGS)

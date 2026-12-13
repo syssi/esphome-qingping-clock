@@ -166,6 +166,27 @@ TEST(QingpingClockConfig, MergesAFailedWriteUnderNewerChanges) {
   EXPECT_EQ(newer.value[CONFIG_FLAGS], FLAG_FAHRENHEIT);
 }
 
+TEST(QingpingClockConfig, ChangesOneBrightnessNibbleOnly) {
+  // Captured: 1a, day 10 %, night 100 %
+  ConfigPatch patch;
+  patch.set(CONFIG_BRIGHTNESS, 0xF0, 8 << 4);  // day 80 %
+  auto frame = build_config_frame(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), patch);
+  EXPECT_EQ(frame[CONFIG_BRIGHTNESS], 0x8a);
+
+  patch.set(CONFIG_BRIGHTNESS, 0x0F, 3);  // night 30 %
+  frame = build_config_frame(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), patch);
+  EXPECT_EQ(frame[CONFIG_BRIGHTNESS], 0x83);
+  EXPECT_EQ(frame[CONFIG_BACKLIGHT], 0x0a);
+}
+
+TEST(QingpingClockConfig, ChangesTheBacklightDuration) {
+  ConfigPatch patch;
+  patch.set(CONFIG_BACKLIGHT, 0xFF, 30);
+  const auto frame = build_config_frame(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), patch);
+  EXPECT_EQ(frame[CONFIG_BACKLIGHT], 30);
+  EXPECT_EQ(frame[CONFIG_BRIGHTNESS], 0x1a);
+}
+
 TEST(QingpingClockFirmware, ParsesTheCapturedVersion) {
   const std::vector<uint8_t> frame{0x0b, 0x0d, 0x31, 0x2e, 0x30, 0x2e, 0x31, 0x5f, 0x30, 0x31, 0x33, 0x30};
   char version[FIRMWARE_VERSION_SIZE];
