@@ -104,7 +104,9 @@ QINGPING_CLOCK_COMPONENT_SCHEMA = cv.Schema(
     }
 )
 
-CONFIG_SCHEMA = (
+CONFIG_SCHEMA = cv.All(
+    # The code generation helpers (sub_sensors, Apply* entities, HubFunction) came with 2026.11.0
+    cv.require_esphome_version(2026, 11, 0),
     cv.Schema(
         {
             # The token stored in flash is keyed by the id, so a generated id, which depends on the order of the
@@ -122,7 +124,7 @@ CONFIG_SCHEMA = (
         }
     )
     .extend(cv.polling_component_schema("24h"))
-    .extend(ble_client.BLE_CLIENT_SCHEMA)
+    .extend(ble_client.BLE_CLIENT_SCHEMA),
 )
 
 
