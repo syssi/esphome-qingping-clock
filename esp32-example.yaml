@@ -174,6 +174,9 @@ datetime:
         time:
           name: "${name} alarm 2 time"
 
+# Temperature and humidity are received with every sync only (daily by default). The passive xiaomi_cgd1 sensor
+# (https://esphome.io/components/sensor/xiaomi_ble/) is recommended instead: it receives temperature, humidity
+# and the battery level from the advertisements, every few seconds and without connecting to the clock.
 sensor:
   - platform: qingping_clock
     qingping_clock_id: clock0
