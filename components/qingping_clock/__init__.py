@@ -17,10 +17,13 @@ MULTI_CONF = True
 CONF_QINGPING_CLOCK_ID = "qingping_clock_id"
 CONF_TOKEN = "token"
 CONF_SET_TIME = "set_time"
+CONF_MAX_RETRIES = "max_retries"
 
 CONF_ALARM_SLOTS = "alarm_slots"
 
 TOKEN_SIZE = 16
+# Like repeat_count of the LVGL animimg widget
+RETRIES_FOREVER = ("forever", "infinite")
 ALARM_SLOTS = 16
 
 qingping_clock_ns = cg.esphome_ns.namespace("qingping_clock")
@@ -83,6 +86,18 @@ def validate_auto_connect(config) -> None:
 FINAL_VALIDATE_SCHEMA = validate_auto_connect
 
 
+def validate_max_retries(value):
+    """A number of retries, or "forever"/"infinite", which is passed on as -1"""
+    if isinstance(value, str) and value.strip().lower() in RETRIES_FOREVER:
+        return -1
+    try:
+        return cv.int_range(min=0, max=1000)(value)
+    except cv.Invalid as err:
+        raise cv.Invalid(
+            "max_retries must be a number from 0 to 1000, 'forever' or 'infinite'"
+        ) from err
+
+
 QINGPING_CLOCK_COMPONENT_SCHEMA = cv.Schema(
     {
         cv.GenerateID(CONF_QINGPING_CLOCK_ID): cv.use_id(QingpingClock),
@@ -102,6 +117,8 @@ CONFIG_SCHEMA = (
                 CONF_TIMEOUT, default="120s"
             ): cv.positive_time_period_milliseconds,
             cv.Optional(CONF_SET_TIME, default=True): cv.boolean,
+            # A failed sync is retried every 5 minutes up to this many times
+            cv.Optional(CONF_MAX_RETRIES, default=5): validate_max_retries,
         }
     )
     .extend(cv.polling_component_schema("24h"))
@@ -119,6 +136,7 @@ async def to_code(config: ConfigType) -> None:
     cg.add(var.set_preference_key(fnv1_hash(f"{DOMAIN}{config[CONF_ID].id}")))
     cg.add(var.set_pairing_timeout(config[CONF_TIMEOUT]))
     cg.add(var.set_set_time(config[CONF_SET_TIME]))
+    cg.add(var.set_max_retries(config[CONF_MAX_RETRIES]))
 
     if CONF_TOKEN in config:
         token = bytes.fromhex(config[CONF_TOKEN])

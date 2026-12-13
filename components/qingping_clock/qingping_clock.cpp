@@ -78,11 +78,12 @@ void QingpingClock::dump_config() {
                 "  Token: %s\n"
                 "  Preference key: 0x%08" PRIX32 "\n"
                 "  Pairing timeout: %" PRIu32 " ms\n"
-                "  Set time: %s",
+                "  Set time: %s\n"
+                "  Max retries: %" PRId32 " (-1: forever)",
                 this->token_from_yaml_
                     ? LOG_STR_LITERAL("YAML")
                     : (this->token_valid_ ? LOG_STR_LITERAL("paired") : LOG_STR_LITERAL("not paired")),
-                this->preference_key_, this->pairing_timeout_, YESNO(this->set_time_));
+                this->preference_key_, this->pairing_timeout_, YESNO(this->set_time_), this->max_retries_);
   LOG_UPDATE_INTERVAL(this);
   LOG_TEXT_SENSOR("  ", "Status", this->status_text_sensor_);
   LOG_TEXT_SENSOR("  ", "Firmware version", this->firmware_version_text_sensor_);
@@ -99,7 +100,13 @@ void QingpingClock::check_schedule_() {
     return;
   if (this->sync_pending_) {
     // After boot, after a failure or when the time was not valid yet
-    this->sync();
+    if (this->retry_due_) {
+      // A retry keeps counting
+      this->retry_due_ = false;
+      this->sync_();
+    } else {
+      this->sync();
+    }
     return;
   }
   if (this->set_time_ && this->synced_offset_valid_ && this->synced_offset_minutes_ != current_offset_minutes()) {
@@ -110,6 +117,14 @@ void QingpingClock::check_schedule_() {
 }
 
 void QingpingClock::sync() {
+  // Every sync requested by the user, the update interval or a change starts counting the retries anew
+  this->retry_count_ = 0;
+  this->retry_due_ = false;
+  this->cancel_timeout(RETRY_ID);
+  this->sync_();
+}
+
+void QingpingClock::sync_() {
   if (!this->token_valid_) {
     ESP_LOGW(TAG,
              "Not paired: press the pair button and hold the top button of the clock until the Bluetooth icon blinks");
@@ -756,6 +771,7 @@ void QingpingClock::complete_() {
 }
 
 void QingpingClock::finish_() {
+  this->retry_count_ = 0;
   const int32_t offset = current_offset_minutes();
   if (this->set_time_) {
     this->synced_offset_minutes_ = offset;
@@ -808,10 +824,23 @@ void QingpingClock::fail_(const char *message, bool retry) {
   // A preview later on would surprise
   this->preview_pending_ = false;
 
-  if (retry && !pairing && this->token_valid_) {
-    // A clock out of range or a lost connection: try again later
-    this->set_timeout(RETRY_ID, RETRY_DELAY_MS, [this]() { this->sync_pending_ = true; });
+  if (!retry || pairing || !this->token_valid_)
+    return;
+  if (this->max_retries_ >= 0 && this->retry_count_ >= static_cast<uint32_t>(this->max_retries_)) {
+    // Tried again with the next sync requested by the user, the update interval or a change
+    ESP_LOGW(TAG, "Giving up after %" PRIu32 " retries", this->retry_count_);
+    char status[64];
+    snprintf(status, sizeof(status), "%s, gave up after %" PRIu32 " retries", message, this->retry_count_);
+    this->publish_status_(status);
+    return;
   }
+  // A clock out of range or a lost connection: try again later
+  this->retry_count_++;
+  ESP_LOGD(TAG, "Retry %" PRIu32 " in %" PRIu32 " s", this->retry_count_, RETRY_DELAY_MS / 1000);
+  this->set_timeout(RETRY_ID, RETRY_DELAY_MS, [this]() {
+    this->retry_due_ = true;
+    this->sync_pending_ = true;
+  });
 }
 
 void QingpingClock::stop_client_() {

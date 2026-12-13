@@ -242,6 +242,9 @@ connection slot of the ESP32. The configuration is rejected otherwise.
 * **update_interval** (*Optional*, Time): How often the clock is synced. Defaults to `24h`. Changes of the UTC
   offset are applied within 10 seconds anyway.
 * **timeout** (*Optional*, Time): How long the pairing waits for the top button of the clock. Defaults to `120s`.
+* **max_retries** (*Optional*, int, `forever` or `infinite`): How often a failed sync (e.g. clock out of range) is
+  retried, every 5 minutes. Defaults to `5`, `0` disables the retries, `forever` (or `infinite`) never gives up.
+  The next sync of the `update_interval`, a button, an action or a change of an entity starts counting anew.
 * **set_time** (*Optional*, boolean): Whether the time and the timezone of the clock are set with every connection.
   Defaults to `true`. With `false` the component only reads and writes the settings (brightness, night mode, ...)
   and leaves the time of the clock alone, e.g. if the clock is set by the app.

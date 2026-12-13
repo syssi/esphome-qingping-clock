@@ -198,3 +198,19 @@ class TestAutoConnect:
     def test_rejects_the_default_of_auto_connect(self):
         with pytest.raises(cv.Invalid, match="auto_connect: false"):
             self.validate({})
+
+
+class TestMaxRetries:
+    def test_accepts_a_number(self):
+        assert qingping_clock.validate_max_retries(5) == 5
+        assert qingping_clock.validate_max_retries(0) == 0
+
+    def test_accepts_forever(self):
+        assert qingping_clock.validate_max_retries("forever") == -1
+        assert qingping_clock.validate_max_retries("infinite") == -1
+        assert qingping_clock.validate_max_retries("Forever") == -1
+
+    def test_rejects_invalid_values(self):
+        for value in (-1, 1001, "never", "unlimited", "five"):
+            with pytest.raises(cv.Invalid, match="forever"):
+                qingping_clock.validate_max_retries(value)
