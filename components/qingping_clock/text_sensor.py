@@ -42,7 +42,4 @@ CONFIG_SCHEMA = QINGPING_CLOCK_COMPONENT_SCHEMA.extend(
 
 async def to_code(config):
     hub = await cg.get_variable(config[CONF_QINGPING_CLOCK_ID])
-    for key in TEXT_SENSORS:
-        if key in config:
-            sens = await text_sensor.new_text_sensor(config[key])
-            cg.add(getattr(hub, f"set_{key}_text_sensor")(sens))
+    await text_sensor.sub_text_sensors(config, hub=hub).each(*TEXT_SENSORS)
