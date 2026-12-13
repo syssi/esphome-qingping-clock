@@ -26,6 +26,7 @@ source and is corrected every day.
 * Brightness at day and at night, duration of the backlight
 * Night mode: on/off, start and end of the night brightness
 * Sound: volume, alarm duration, the name of the ringtone and a button to play it
+* Alarms: a switch for all alarms and, per alarm slot (0-15), on/off, time, snooze and the days of the week
 * Connects only while syncing, so the battery of the clock and the BLE connection slot of the ESP32 are spared
 * Can be combined with the passive [`xiaomi_cgd1`](https://esphome.io/components/sensor/xiaomi_ble/) sensor to
   receive temperature, humidity and battery level
@@ -154,6 +155,28 @@ switch:
     qingping_clock_id: clock0
     night_mode:
       name: "clock night mode"
+    alarms:
+      name: "clock alarms"
+    alarm_slots:
+      - slot: 0
+        enabled:
+          name: "clock alarm 1"
+        snooze:
+          name: "clock alarm 1 snooze"
+        monday:
+          name: "clock alarm 1 monday"
+        tuesday:
+          name: "clock alarm 1 tuesday"
+        wednesday:
+          name: "clock alarm 1 wednesday"
+        thursday:
+          name: "clock alarm 1 thursday"
+        friday:
+          name: "clock alarm 1 friday"
+        saturday:
+          name: "clock alarm 1 saturday"
+        sunday:
+          name: "clock alarm 1 sunday"
       # Written when the night mode is turned on and the clock had no window in use yet
       default_start: "22:00"
       default_end: "07:00"
@@ -165,11 +188,19 @@ datetime:
       name: "clock night start"
     night_end:
       name: "clock night end"
+    alarm_slots:
+      - slot: 0
+        time:
+          name: "clock alarm 1 time"
 ```
 
 The clock has no night mode switch of its own: the night brightness applies from `night_start` to `night_end`.
 Like the apps, the night mode switch turns the night mode off by writing a window of one minute (00:00-00:01) and
 turns it on by writing the last window in use.
+
+The clock has 16 alarm slots. Configure the slots you want to use under `alarm_slots`, each entity is optional.
+An alarm without any day rings once. Setting the time of an empty slot creates an alarm which is off; turn it on with
+`enabled`. The `alarms` switch turns all alarms off without changing them.
 
 The clock stores a single ringtone, which the apps download and upload. The `ringtone` text sensor shows its name;
 the signature of another ringtone is rejected by the clock unless its audio was uploaded.

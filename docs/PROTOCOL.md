@@ -134,8 +134,8 @@ Captured example:
 |---|---|---|
 | 0-1 | `13 02` | Header (read) |
 | 2 | `01` | ✔ Volume (1-5) of the alarm and of the ringtone preview |
-| 3-4 | `58 02` | Alarm duration in seconds, u16 little endian (1-5999, `58 02`: 600 s). ✔ Written and read back, ◐ not verified with a ringing alarm |
-| 5 | `01` | Flags. ✔ Bit 0: language of the weekday (0: Chinese, e.g. 星期日, 1: English, e.g. `SUN`). ✔ Bit 1: 12 hour format when set (18:20 is shown as `06:20`, without AM/PM). ✔ Bit 2: °F when set. ◐ Bit 4: alarms off when set |
+| 3-4 | `58 02` | ✔ Alarm duration in seconds, u16 little endian (1-5999, `58 02`: 600 s). An alarm with 15 s stopped ringing after about 15 s |
+| 5 | `01` | Flags. ✔ Bit 0: language of the weekday (0: Chinese, e.g. 星期日, 1: English, e.g. `SUN`). ✔ Bit 1: 12 hour format when set (18:20 is shown as `06:20`, without AM/PM). ✔ Bit 2: °F when set. ✔ Bit 4: all alarms off when set (the alarm icon disappears) |
 | 6 | `0a` | ✔ **UTC offset magnitude in 6 minute steps** (`0a`: 60 min, `14`: 120 min) |
 | 7 | `0a` | ✔ Backlight duration in seconds after a tap (3, 10 and 30 s verified). Other projects allow 1-30 or 0-60 |
 | 8 | `1a` | Brightness of the backlight in 10 % steps. ✔ High nibble: day ÷ 10 (0: the backlight stays off). ✔ Low nibble: night ÷ 10, used within the night window (bytes 9-12) |
@@ -188,12 +188,36 @@ Works only after the authentication.
 Plays the stored ringtone at the volume given, for a few seconds, and is acknowledged on `0x000C` with
 `04 ff 04 00 00`. There is no command to stop it. ◐ clOwOck sends `01 04` (without volume) to older firmware.
 
-### Further commands (not tested) ◐
+### Read the alarms `01 06` ✔
 
-| Command | Characteristic | Purpose |
-|---|---|---|
-| `01 06` | `0x000B` | Read the alarms, answers `11 06 ...` (18 bytes, 3 of 19 slots each, empty slot `ff ff ff ff ff`) |
-| `07 05` | `0x000B` | Set an alarm |
+```
+→ 0x000B:  01 06
+← 0x000C:  11 06 <first slot> <3 entries of 5 bytes>     (6 packets: first slot 00, 03, 06, 09, 0c, 0f)
+```
+
+16 slots, the entries of the last packet beyond slot 15 are padding. An entry is
+`<enabled> <hour> <minute> <days> <snooze>`:
+
+| Byte | Meaning |
+|---|---|
+| 0 | ✔ 1: on, 0: off, `ff`: empty slot |
+| 1-2 | ✔ Hour and minute (`ff ff`: empty slot) |
+| 3 | ✔ Days: bit 0 Monday ... bit 6 Sunday (`40`: Sunday verified). ◐ 0: once |
+| 4 | ◐ Snooze: 1 on |
+
+Captured with all slots empty: `11 06 00 ff ff ...`, with alarm 0 at Sunday 20:09 and off:
+`11 06 00 00 14 09 40 00 ff ff ff ff ff ff ff ff ff ff`.
+
+### Set an alarm `07 05` ✔
+
+```
+→ 0x000B:  07 05 <slot> <enabled> <hour> <minute> <days> <snooze>
+← 0x000C:  04 ff 05 00 00
+```
+
+✔ `07 05 00 01 14 09 40 00` (slot 0, on, 20:09, Sunday) rang on Sunday 20:09 and showed the alarm icon.
+◐ Delete: `07 05 <slot> ff ff ff ff ff`. The alarm icon disappears when all alarms are turned off with bit 4 of the
+flags (byte 5 of the settings) ✔.
 
 ## Sequences
 

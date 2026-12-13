@@ -1,5 +1,6 @@
 #include "qingping_protocol.h"
 
+#include <algorithm>
 #include <cinttypes>
 #include <cstdio>
 #include <cstdlib>
@@ -127,6 +128,77 @@ void set_config_field(ConfigPatch *patch, size_t index, size_t width, bool littl
     const size_t byte = little_endian ? index + i : index + width - 1 - i;
     patch->set(byte, 0xFF, static_cast<uint8_t>(value >> (8 * i)));
   }
+}
+
+static constexpr uint8_t ALARMS_PREFIX = 0x11;
+static constexpr uint8_t ALARMS_COMMAND = 0x06;
+static constexpr uint8_t ALARM_PREFIX = 0x07;
+static constexpr size_t ALARMS_HEADER_SIZE = 3;
+
+void AlarmPatch::set(size_t index, uint8_t bits, uint8_t bits_value) {
+  if (index >= ALARM_ENTRY_SIZE)
+    return;
+  this->mask[index] |= bits;
+  this->value[index] = (this->value[index] & ~bits) | (bits_value & bits);
+}
+
+void AlarmPatch::merge_under(const AlarmPatch &other) {
+  for (size_t i = 0; i < ALARM_ENTRY_SIZE; i++) {
+    const uint8_t bits = other.mask[i] & ~this->mask[i];
+    this->mask[i] |= bits;
+    this->value[i] |= other.value[i] & bits;
+  }
+}
+
+bool AlarmPatch::empty() const {
+  for (uint8_t bits : this->mask) {
+    if (bits != 0)
+      return false;
+  }
+  return true;
+}
+
+bool alarm_empty(const AlarmEntry &entry) {
+  return entry[ALARM_ENABLED] == 0xFF || entry[ALARM_HOUR] == 0xFF || entry[ALARM_MINUTE] == 0xFF;
+}
+
+bool parse_alarms_frame(const uint8_t *data, size_t len, AlarmTable *table, size_t *last_slot) {
+  if (len < ALARMS_HEADER_SIZE + ALARM_ENTRY_SIZE || data[0] != ALARMS_PREFIX || data[1] != ALARMS_COMMAND)
+    return false;
+  size_t slot = data[2];
+  // The first byte counts the bytes which follow it
+  const size_t end = std::min<size_t>(len, 1u + data[0]);
+  bool any = false;
+  for (size_t offset = ALARMS_HEADER_SIZE; offset + ALARM_ENTRY_SIZE <= end && slot < ALARM_SLOTS;
+       offset += ALARM_ENTRY_SIZE, slot++) {
+    memcpy((*table)[slot].data(), data + offset, ALARM_ENTRY_SIZE);
+    *last_slot = slot;
+    any = true;
+  }
+  return any;
+}
+
+AlarmEntry apply_alarm_patch(const AlarmEntry &entry, const AlarmPatch &patch) {
+  AlarmEntry result = alarm_empty(entry) ? AlarmEntry{0, 0, 0, 0, 0} : entry;
+  for (size_t i = 0; i < ALARM_ENTRY_SIZE; i++)
+    result[i] = (result[i] & ~patch.mask[i]) | (patch.value[i] & patch.mask[i]);
+  return result;
+}
+
+bool alarm_matches(const AlarmEntry &entry, const AlarmPatch &patch) {
+  if (alarm_empty(entry))
+    return patch.empty();
+  for (size_t i = 0; i < ALARM_ENTRY_SIZE; i++) {
+    if ((entry[i] & patch.mask[i]) != (patch.value[i] & patch.mask[i]))
+      return false;
+  }
+  return true;
+}
+
+AlarmFrame build_alarm_frame(uint8_t slot, const AlarmEntry &entry) {
+  AlarmFrame frame{ALARM_PREFIX, CMD_SET_ALARM, slot};
+  memcpy(frame.data() + 3, entry.data(), ALARM_ENTRY_SIZE);
+  return frame;
 }
 
 struct Ringtone {

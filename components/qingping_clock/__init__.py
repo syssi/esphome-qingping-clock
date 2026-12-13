@@ -1,6 +1,7 @@
 from esphome import automation
 import esphome.codegen as cg
 from esphome.components import ble_client, time
+from esphome.components.const import CONF_SLOT
 import esphome.config_validation as cv
 from esphome.const import CONF_ID, CONF_TIME_ID, CONF_TIMEOUT
 from esphome.helpers import fnv1_hash
@@ -16,7 +17,10 @@ CONF_QINGPING_CLOCK_ID = "qingping_clock_id"
 CONF_TOKEN = "token"
 CONF_SET_TIME = "set_time"
 
+CONF_ALARM_SLOTS = "alarm_slots"
+
 TOKEN_SIZE = 16
+ALARM_SLOTS = 16
 
 qingping_clock_ns = cg.esphome_ns.namespace("qingping_clock")
 QingpingClock = qingping_clock_ns.class_(
@@ -39,6 +43,25 @@ def validate_token(value):
     if not any(token):
         raise cv.Invalid("The token must not be all zeros")
     return value
+
+
+def alarm_slots_schema(schema):
+    """A list of alarm slots, each with the entities of schema"""
+
+    def validate_unique(slots):
+        seen = [slot[CONF_SLOT] for slot in slots]
+        if len(seen) != len(set(seen)):
+            raise cv.Invalid("Each alarm slot can be configured once per platform")
+        return slots
+
+    return cv.All(
+        cv.ensure_list(
+            cv.Schema(
+                {cv.Required(CONF_SLOT): cv.int_range(min=0, max=ALARM_SLOTS - 1)}
+            ).extend(schema)
+        ),
+        validate_unique,
+    )
 
 
 QINGPING_CLOCK_COMPONENT_SCHEMA = cv.Schema(

@@ -23,6 +23,9 @@ enum class ClockState : uint8_t {
   READING_CONFIG,    // 01 02 sent, waiting for the settings
   WRITING_CONFIG,    // 13 01 ... sent with the current UTC offset and the requested changes
   VERIFYING_CONFIG,  // 01 02 sent again, the settings must hold the written changes
+  READING_ALARMS,    // 01 06 sent, waiting for the packets of all alarm slots
+  WRITING_ALARMS,    // 07 05 <slot> <entry> sent for a changed slot
+  VERIFYING_ALARMS,  // 01 06 sent again, the alarms must hold the written changes
   PREVIEWING,        // 02 04 <volume> sent, the ringtone plays
 };
 
@@ -68,6 +71,15 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   void set_config_bits(size_t index, uint8_t bits, uint8_t value);
   /// Changes several bytes of the settings at once
   void apply_config_patch(const ConfigPatch &patch);
+  /// Changes bits of an alarm entry: written with the next sync, like the settings
+  void set_alarm_bits(size_t slot, size_t index, uint8_t bits, uint8_t value);
+  /// Called with all alarm slots whenever the alarms were read from the clock. The alarms are read only if a
+  /// callback is registered.
+  template<typename F> void add_on_alarms_callback(F &&callback) {
+    this->alarms_used_ = true;
+    this->alarms_callback_.add(std::forward<F>(callback));
+  }
+
   /// Called with the settings frame (13 02 ...) whenever the settings were read from the clock
   template<typename F> void add_on_config_callback(F &&callback) {
     this->config_callback_.add(std::forward<F>(callback));
@@ -90,6 +102,13 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   void request_config_(ClockState next);
   void write_config_(const uint8_t *config, uint16_t len);
   void on_config_done_();
+  void schedule_changes_();
+  bool changes_pending_() const;
+  void on_alarms_frame_(const uint8_t *data, uint16_t len);
+  void on_alarms_read_();
+  void write_next_alarm_(size_t slot);
+  void on_alarm_ack_(uint8_t status);
+  void on_alarms_done_();
   void write_(uint16_t handle, const uint8_t *data, uint16_t len);
   void arm_step_timeout_(const char *message);
   void finish_();
@@ -126,6 +145,14 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   /// User changes of writing_patch_, given back to pending_patch_ if the write fails
   ConfigPatch writing_changes_;
   CallbackManager<void(const uint8_t *, size_t)> config_callback_;
+
+  bool alarms_used_{false};
+  AlarmTable alarms_{};
+  size_t alarm_slot_{0};
+  bool alarms_written_{false};
+  AlarmPatches pending_alarms_{};
+  AlarmPatches writing_alarms_{};
+  CallbackManager<void(const AlarmTable &)> alarms_callback_;
 
   uint16_t handle_command_{0};
   uint16_t handle_ack_{0};

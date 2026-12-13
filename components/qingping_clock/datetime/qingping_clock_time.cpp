@@ -31,6 +31,29 @@ void QingpingClockTime::control(const datetime::TimeCall &call) {
   this->parent_->apply_config_patch(patch);
 }
 
+void QingpingClockAlarmTime::setup() {
+  this->parent_->add_on_alarms_callback([this](const AlarmTable &alarms) {
+    const auto &entry = alarms[this->slot_];
+    if (alarm_empty(entry))
+      return;
+    this->hour_ = entry[ALARM_HOUR];
+    this->minute_ = entry[ALARM_MINUTE];
+    this->second_ = 0;
+    this->publish_state();
+  });
+}
+
+void QingpingClockAlarmTime::dump_config() {
+  LOG_DATETIME_TIME("", "Qingping clock alarm time", this);
+  ESP_LOGCONFIG(TAG, "  Slot: %u", this->slot_);
+}
+
+void QingpingClockAlarmTime::control(const datetime::TimeCall &call) {
+  // The state is published once the clock confirmed the change
+  this->parent_->set_alarm_bits(this->slot_, ALARM_HOUR, 0xFF, call.get_hour().value_or(this->hour_));
+  this->parent_->set_alarm_bits(this->slot_, ALARM_MINUTE, 0xFF, call.get_minute().value_or(this->minute_));
+}
+
 }  // namespace esphome::qingping_clock
 
 #endif  // USE_ESP32

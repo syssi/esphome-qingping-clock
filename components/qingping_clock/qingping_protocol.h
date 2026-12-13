@@ -61,6 +61,7 @@ static constexpr size_t CONFIG_RINGTONE = 16;           // 4 byte signature of t
 static constexpr uint8_t FLAG_ENGLISH = 0x01;     // language of the display: English when set, Chinese otherwise
 static constexpr uint8_t FLAG_12H = 0x02;         // 12 hour format when set
 static constexpr uint8_t FLAG_FAHRENHEIT = 0x04;  // temperature in °F when set
+static constexpr uint8_t FLAG_ALARMS_OFF = 0x10;  // all alarms off when set
 
 using Token = std::array<uint8_t, TOKEN_SIZE>;
 using AuthFrame = std::array<uint8_t, AUTH_FRAME_SIZE>;
@@ -109,6 +110,44 @@ ConfigFrame build_config_frame(const uint8_t *config, size_t len, const ConfigPa
 bool config_field(const uint8_t *config, size_t len, size_t index, size_t width, bool little_endian, uint32_t *value);
 /// Changes a field of 1 to 4 bytes
 void set_config_field(ConfigPatch *patch, size_t index, size_t width, bool little_endian, uint32_t value);
+
+// Alarms: 16 slots of 5 bytes, read with ALARMS_REQUEST and written one by one with 07 05 <slot> <entry>
+static constexpr size_t ALARM_SLOTS = 16;
+static constexpr size_t ALARM_ENTRY_SIZE = 5;
+static constexpr size_t ALARM_ENABLED = 0;  // 1: on, 0: off, ff: empty slot
+static constexpr size_t ALARM_HOUR = 1;     // ff: empty slot
+static constexpr size_t ALARM_MINUTE = 2;   // ff: empty slot
+static constexpr size_t ALARM_DAYS = 3;     // bit 0: Monday ... bit 6: Sunday, 0: once
+static constexpr size_t ALARM_SNOOZE = 4;   // 1: snooze on
+static constexpr uint8_t CMD_SET_ALARM = 0x05;
+/// Written to the config characteristic (0x000B), answered on 0x000C with 11 06 <first slot> <3 entries> per packet
+static constexpr std::array<uint8_t, 2> ALARMS_REQUEST = {0x01, 0x06};
+
+using AlarmEntry = std::array<uint8_t, ALARM_ENTRY_SIZE>;
+using AlarmTable = std::array<AlarmEntry, ALARM_SLOTS>;
+using AlarmFrame = std::array<uint8_t, 3 + ALARM_ENTRY_SIZE>;
+
+/// Changes of single bits of an alarm entry
+struct AlarmPatch {
+  AlarmEntry mask{};
+  AlarmEntry value{};
+  void set(size_t index, uint8_t bits, uint8_t bits_value);
+  void merge_under(const AlarmPatch &other);
+  bool empty() const;
+};
+using AlarmPatches = std::array<AlarmPatch, ALARM_SLOTS>;
+
+/// An empty slot (no alarm stored)
+bool alarm_empty(const AlarmEntry &entry);
+/// Stores the entries of an alarms packet (11 06 <first slot> <entries>) in the table. Returns false if the frame is
+/// no alarms packet, the last slot of the packet otherwise.
+bool parse_alarms_frame(const uint8_t *data, size_t len, AlarmTable *table, size_t *last_slot);
+/// The entry with the patch applied. An empty slot starts as an alarm which is off, at 00:00, once, without snooze.
+AlarmEntry apply_alarm_patch(const AlarmEntry &entry, const AlarmPatch &patch);
+/// Whether the entry holds all bits of the patch
+bool alarm_matches(const AlarmEntry &entry, const AlarmPatch &patch);
+/// 07 05 <slot> <entry>
+AlarmFrame build_alarm_frame(uint8_t slot, const AlarmEntry &entry);
 
 /// The name of a ringtone signature: one of the ringtones of the apps, "Custom" for the signatures of an own upload
 /// (clOwOck: de ad de ad, be ef be ef) or the signature in hex

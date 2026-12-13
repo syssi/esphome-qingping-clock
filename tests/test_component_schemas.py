@@ -79,7 +79,15 @@ class TestConstants:
         assert qingping_clock_number.mask_shift(0xFF) == 0
 
     def test_switches(self):
-        assert qingping_clock_switch.SWITCHES == ["night_mode"]
+        assert qingping_clock_switch.SWITCHES == ["night_mode", "alarms"]
+
+    def test_alarm_switches(self):
+        switches = qingping_clock_switch.ALARM_SWITCHES
+        assert switches["enabled"][:3] == (0, 0xFF, 1)
+        assert switches["snooze"][:3] == (4, 0xFF, 1)
+        assert switches["monday"][:3] == (3, 0x01, 0x01)
+        assert switches["sunday"][:3] == (3, 0x40, 0x40)
+        assert len(switches) == 9
 
     def test_times(self):
         assert {
@@ -140,3 +148,18 @@ class TestNightModeWindow:
     def test_rejects_a_window_of_one_minute(self):
         with pytest.raises(cv.Invalid, match="one minute"):
             qingping_clock_switch.validate_window(self.window("23:59", "00:00"))
+
+
+class TestAlarmSlots:
+    schema = qingping_clock.alarm_slots_schema({})
+
+    def test_accepts_slots(self):
+        assert self.schema([{"slot": 0}, {"slot": 15}]) == [{"slot": 0}, {"slot": 15}]
+
+    def test_rejects_a_slot_out_of_range(self):
+        with pytest.raises(cv.Invalid):
+            self.schema([{"slot": 16}])
+
+    def test_rejects_a_slot_twice(self):
+        with pytest.raises(cv.Invalid, match="once"):
+            self.schema([{"slot": 1}, {"slot": 1}])
