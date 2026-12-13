@@ -1,10 +1,12 @@
 substitutions:
   name: esp32-arduino-actions-test
+  friendly_name: ESP32 Arduino actions test
   device_description: "Verify the actions and multiple clocks with the Arduino framework"
   external_components_source: github://syssi/esphome-qingping-clock@main
 
 esphome:
   name: ${name}
+  friendly_name: ${friendly_name}
   comment: ${device_description}
   min_version: 2026.11.0
 
@@ -61,7 +63,7 @@ qingping_clock:
 binary_sensor:
   - platform: gpio
     pin: GPIO0
-    name: "${name} boot button"
+    name: "boot button"
     on_multi_click:
       - timing:
           - ON for at least 3s
@@ -72,76 +74,76 @@ select:
   - platform: qingping_clock
     qingping_clock_id: clock0
     time_format:
-      name: "${name} time format"
+      name: "time format"
     temperature_unit:
-      name: "${name} temperature unit"
+      name: "temperature unit"
     language:
-      name: "${name} language"
+      name: "language"
     volume:
-      name: "${name} volume"
+      name: "volume"
   - platform: qingping_clock
     qingping_clock_id: clock1
     time_format:
-      name: "${name} clock1 time format"
+      name: "clock1 time format"
 
 number:
   - platform: qingping_clock
     qingping_clock_id: clock0
     brightness_day:
-      name: "${name} brightness day"
+      name: "brightness day"
     brightness_night:
-      name: "${name} brightness night"
+      name: "brightness night"
     backlight_duration:
-      name: "${name} backlight duration"
+      name: "backlight duration"
     alarm_duration:
-      name: "${name} alarm duration"
+      name: "alarm duration"
 
 switch:
   - platform: qingping_clock
     qingping_clock_id: clock0
     night_mode:
-      name: "${name} night mode"
+      name: "night mode"
       default_start: "21:30"
       default_end: "06:15"
     alarms:
-      name: "${name} alarms"
+      name: "alarms"
     alarm_slots:
       - slot: 0
         enabled:
-          name: "${name} alarm 1"
+          name: "alarm 1"
         snooze:
-          name: "${name} alarm 1 snooze"
+          name: "alarm 1 snooze"
         monday:
-          name: "${name} alarm 1 monday"
+          name: "alarm 1 monday"
         tuesday:
-          name: "${name} alarm 1 tuesday"
+          name: "alarm 1 tuesday"
         wednesday:
-          name: "${name} alarm 1 wednesday"
+          name: "alarm 1 wednesday"
         thursday:
-          name: "${name} alarm 1 thursday"
+          name: "alarm 1 thursday"
         friday:
-          name: "${name} alarm 1 friday"
+          name: "alarm 1 friday"
         saturday:
-          name: "${name} alarm 1 saturday"
+          name: "alarm 1 saturday"
         sunday:
-          name: "${name} alarm 1 sunday"
+          name: "alarm 1 sunday"
 
 datetime:
   - platform: qingping_clock
     qingping_clock_id: clock0
     night_start:
-      name: "${name} night start"
+      name: "night start"
     night_end:
-      name: "${name} night end"
+      name: "night end"
     alarm_slots:
       - slot: 0
         time:
-          name: "${name} alarm 1 time"
+          name: "alarm 1 time"
 
 sensor:
   - platform: qingping_clock
     qingping_clock_id: clock0
     temperature:
-      name: "${name} temperature"
+      name: "temperature"
     humidity:
-      name: "${name} humidity"
+      name: "humidity"

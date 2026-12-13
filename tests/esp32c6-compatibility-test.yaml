@@ -1,10 +1,12 @@
 substitutions:
   name: esp32c6-compatibility-test
+  friendly_name: ESP32C6 compatibility test
   device_description: "Verify the project builds from source on ESP32C6"
   external_components_source: github://syssi/esphome-qingping-clock@main
 
 esphome:
   name: ${name}
+  friendly_name: ${friendly_name}
   comment: ${device_description}
   min_version: 2026.11.0
 
@@ -55,14 +57,14 @@ button:
   - platform: qingping_clock
     qingping_clock_id: clock0
     sync:
-      name: "${name} sync time"
+      name: "sync time"
     pair:
-      name: "${name} pair"
+      name: "pair"
 
 text_sensor:
   - platform: qingping_clock
     qingping_clock_id: clock0
     status:
-      name: "${name} status"
+      name: "status"
     firmware_version:
-      name: "${name} firmware version"
+      name: "firmware version"

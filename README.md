@@ -87,7 +87,14 @@ sensor advertisements.
 
 ## Configuration
 
+The entity names leave out the device: set `friendly_name` of the node and Home Assistant shows e.g.
+`Qingping Clock Night mode`.
+
 ```yaml
+esphome:
+  name: qingping-clock
+  friendly_name: Qingping Clock
+
 time:
   - platform: sntp
     id: sntp_time
@@ -111,73 +118,73 @@ button:
   - platform: qingping_clock
     qingping_clock_id: clock0
     sync:
-      name: "clock sync time"
+      name: "sync time"
     pair:
-      name: "clock pair"
+      name: "pair"
     preview_ringtone:
-      name: "clock preview ringtone"
+      name: "preview ringtone"
 
 text_sensor:
   - platform: qingping_clock
     qingping_clock_id: clock0
     status:
-      name: "clock status"
+      name: "status"
     firmware_version:
-      name: "clock firmware version"
+      name: "firmware version"
     ringtone:
-      name: "clock ringtone"
+      name: "ringtone"
 
 select:
   - platform: qingping_clock
     qingping_clock_id: clock0
     time_format:
-      name: "clock time format"
+      name: "time format"
     temperature_unit:
-      name: "clock temperature unit"
+      name: "temperature unit"
     language:
-      name: "clock language"
+      name: "language"
     volume:
-      name: "clock volume"
+      name: "volume"
 
 number:
   - platform: qingping_clock
     qingping_clock_id: clock0
     brightness_day:
-      name: "clock brightness day"
+      name: "brightness day"
     brightness_night:
-      name: "clock brightness night"
+      name: "brightness night"
     backlight_duration:
-      name: "clock backlight duration"
+      name: "backlight duration"
     alarm_duration:
-      name: "clock alarm duration"
+      name: "alarm duration"
 
 switch:
   - platform: qingping_clock
     qingping_clock_id: clock0
     night_mode:
-      name: "clock night mode"
+      name: "night mode"
     alarms:
-      name: "clock alarms"
+      name: "alarms"
     alarm_slots:
       - slot: 0
         enabled:
-          name: "clock alarm 1"
+          name: "alarm 1"
         snooze:
-          name: "clock alarm 1 snooze"
+          name: "alarm 1 snooze"
         monday:
-          name: "clock alarm 1 monday"
+          name: "alarm 1 monday"
         tuesday:
-          name: "clock alarm 1 tuesday"
+          name: "alarm 1 tuesday"
         wednesday:
-          name: "clock alarm 1 wednesday"
+          name: "alarm 1 wednesday"
         thursday:
-          name: "clock alarm 1 thursday"
+          name: "alarm 1 thursday"
         friday:
-          name: "clock alarm 1 friday"
+          name: "alarm 1 friday"
         saturday:
-          name: "clock alarm 1 saturday"
+          name: "alarm 1 saturday"
         sunday:
-          name: "clock alarm 1 sunday"
+          name: "alarm 1 sunday"
       # Written when the night mode is turned on and the clock had no window in use yet
       default_start: "22:00"
       default_end: "07:00"
@@ -186,21 +193,21 @@ sensor:
   - platform: qingping_clock
     qingping_clock_id: clock0
     temperature:
-      name: "clock temperature"
+      name: "temperature"
     humidity:
-      name: "clock humidity"
+      name: "humidity"
 
 datetime:
   - platform: qingping_clock
     qingping_clock_id: clock0
     night_start:
-      name: "clock night start"
+      name: "night start"
     night_end:
-      name: "clock night end"
+      name: "night end"
     alarm_slots:
       - slot: 0
         time:
-          name: "clock alarm 1 time"
+          name: "alarm 1 time"
 ```
 
 The clock has no night mode switch of its own: the night brightness applies from `night_start` to `night_end`.
