@@ -157,19 +157,21 @@ void QingpingClock::apply_config_patch(const ConfigPatch &patch) {
 }
 
 void QingpingClock::set_alarm_bits(size_t slot, size_t index, uint8_t bits, uint8_t value) {
-  if (slot >= ALARM_SLOTS)
+  if (this->alarms_ == nullptr || slot >= ALARM_SLOTS)
     return;
   AlarmPatch patch;
   patch.set(index, bits, value);
-  patch.merge_under(this->pending_alarms_[slot]);
-  this->pending_alarms_[slot] = patch;
+  patch.merge_under(this->alarms_->pending[slot]);
+  this->alarms_->pending[slot] = patch;
   this->schedule_changes_();
 }
 
 bool QingpingClock::changes_pending_() const {
   if (!this->pending_patch_.empty())
     return true;
-  return std::any_of(this->pending_alarms_.begin(), this->pending_alarms_.end(),
+  if (this->alarms_ == nullptr)
+    return false;
+  return std::any_of(this->alarms_->pending.begin(), this->alarms_->pending.end(),
                      [](const AlarmPatch &patch) { return !patch.empty(); });
 }
 
@@ -579,7 +581,7 @@ void QingpingClock::on_config_(const uint8_t *data, uint16_t len) {
 }
 
 void QingpingClock::on_config_done_() {
-  if (this->alarms_used_) {
+  if (this->alarms_ != nullptr) {
     this->state_ = ClockState::READING_ALARMS;
     this->alarm_slot_ = 0;
     this->write_(this->handle_config_write_, ALARMS_REQUEST.data(), ALARMS_REQUEST.size());
@@ -591,7 +593,7 @@ void QingpingClock::on_config_done_() {
 
 void QingpingClock::on_alarms_frame_(const uint8_t *data, uint16_t len) {
   size_t last_slot = 0;
-  if (!parse_alarms_frame(data, len, &this->alarms_, &last_slot))
+  if (!parse_alarms_frame(data, len, &this->alarms_->table, &last_slot))
     return;
   // The packets arrive in order, the last one holds slot 15
   if (last_slot + 1 >= ALARM_SLOTS) {
@@ -601,13 +603,13 @@ void QingpingClock::on_alarms_frame_(const uint8_t *data, uint16_t len) {
 }
 
 void QingpingClock::on_alarms_read_() {
-  this->alarms_callback_.call(this->alarms_);
+  this->alarms_callback_.call(this->alarms_->table);
 
   if (this->state_ == ClockState::READING_ALARMS) {
     if (!this->changes_settling_) {
       for (size_t slot = 0; slot < ALARM_SLOTS; slot++) {
-        this->writing_alarms_[slot].merge_under(this->pending_alarms_[slot]);
-        this->pending_alarms_[slot] = AlarmPatch{};
+        this->alarms_->writing[slot].merge_under(this->alarms_->pending[slot]);
+        this->alarms_->pending[slot] = AlarmPatch{};
       }
     }
     this->alarms_written_ = false;
@@ -617,24 +619,24 @@ void QingpingClock::on_alarms_read_() {
 
   // VERIFYING_ALARMS
   for (size_t slot = 0; slot < ALARM_SLOTS; slot++) {
-    if (!alarm_matches(this->alarms_[slot], this->writing_alarms_[slot])) {
+    if (!alarm_matches(this->alarms_->table[slot], this->alarms_->writing[slot])) {
       ESP_LOGW(TAG, "The clock did not take over alarm %u", static_cast<unsigned>(slot));
       // Rejected values are not repeated
-      this->writing_alarms_ = AlarmPatches{};
+      this->alarms_->writing = AlarmPatches{};
       this->fail_("The clock rejected an alarm");
       return;
     }
   }
-  this->writing_alarms_ = AlarmPatches{};
+  this->alarms_->writing = AlarmPatches{};
   this->on_alarms_done_();
 }
 
 void QingpingClock::write_next_alarm_(size_t slot) {
   for (; slot < ALARM_SLOTS; slot++) {
-    const auto &patch = this->writing_alarms_[slot];
-    if (patch.empty() || alarm_matches(this->alarms_[slot], patch))
+    const auto &patch = this->alarms_->writing[slot];
+    if (patch.empty() || alarm_matches(this->alarms_->table[slot], patch))
       continue;
-    const auto entry = apply_alarm_patch(this->alarms_[slot], patch);
+    const auto entry = apply_alarm_patch(this->alarms_->table[slot], patch);
     ESP_LOGI(TAG, "Writing alarm %u: %s %02u:%02u, days 0x%02X, snooze %s", static_cast<unsigned>(slot),
              entry[ALARM_ENABLED] == 1 ? LOG_STR_LITERAL("on") : LOG_STR_LITERAL("off"), entry[ALARM_HOUR],
              entry[ALARM_MINUTE], entry[ALARM_DAYS], ONOFF(entry[ALARM_SNOOZE] == 1));
@@ -653,7 +655,7 @@ void QingpingClock::write_next_alarm_(size_t slot) {
     this->arm_step_timeout_("Reading the alarms timed out");
     return;
   }
-  this->writing_alarms_ = AlarmPatches{};
+  this->alarms_->writing = AlarmPatches{};
   this->on_alarms_done_();
 }
 
@@ -661,7 +663,7 @@ void QingpingClock::on_alarm_ack_(uint8_t status) {
   this->cancel_timeout(STEP_ID);
   if (status != STATUS_OK) {
     ESP_LOGW(TAG, "Writing alarm %u failed: %s", static_cast<unsigned>(this->alarm_slot_), status_to_string(status));
-    this->writing_alarms_ = AlarmPatches{};
+    this->alarms_->writing = AlarmPatches{};
     this->fail_("The clock rejected an alarm");
     return;
   }
@@ -820,9 +822,11 @@ void QingpingClock::fail_(const char *message, bool retry) {
   // Changes which were not written are kept for the next sync, newer changes take precedence
   this->pending_patch_.merge_under(this->writing_changes_);
   this->writing_changes_ = ConfigPatch{};
-  for (size_t slot = 0; slot < ALARM_SLOTS; slot++)
-    this->pending_alarms_[slot].merge_under(this->writing_alarms_[slot]);
-  this->writing_alarms_ = AlarmPatches{};
+  if (this->alarms_ != nullptr) {
+    for (size_t slot = 0; slot < ALARM_SLOTS; slot++)
+      this->alarms_->pending[slot].merge_under(this->alarms_->writing[slot]);
+    this->alarms_->writing = AlarmPatches{};
+  }
   // A preview later on would surprise
   this->preview_pending_ = false;
 
