@@ -14,6 +14,7 @@ import components.qingping_clock.button as qingping_clock_button  # noqa: E402
 import components.qingping_clock.datetime as qingping_clock_datetime  # noqa: E402
 import components.qingping_clock.number as qingping_clock_number  # noqa: E402
 import components.qingping_clock.select as qingping_clock_select  # noqa: E402
+import components.qingping_clock.sensor as qingping_clock_sensor  # noqa: E402
 import components.qingping_clock.switch as qingping_clock_switch  # noqa: E402
 import components.qingping_clock.text_sensor as qingping_clock_text_sensor  # noqa: E402
 
@@ -96,6 +97,9 @@ class TestConstants:
             "night_start": 9,
             "night_end": 11,
         }
+
+    def test_sensors(self):
+        assert qingping_clock_sensor.SENSORS == ["temperature", "humidity"]
 
     def test_text_sensors(self):
         assert qingping_clock_text_sensor.TEXT_SENSORS == [

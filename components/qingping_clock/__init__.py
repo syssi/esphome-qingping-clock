@@ -9,7 +9,7 @@ from esphome.types import ConfigType
 
 CODEOWNERS = ["@syssi"]
 DEPENDENCIES = ["ble_client", "time"]
-AUTO_LOAD = ["text_sensor"]
+AUTO_LOAD = ["sensor", "text_sensor"]
 DOMAIN = "qingping_clock"
 MULTI_CONF = True
 

@@ -326,6 +326,34 @@ TEST(QingpingClockAlarms, ChangesTheAlarmsOffFlagOnly) {
   EXPECT_EQ(frame[CONFIG_FLAGS], 0x11);
 }
 
+TEST(QingpingClockSensors, ParsesTheCapturedSensorData) {
+  // Captured on 0x0100 about one second after the authentication
+  const std::vector<uint8_t> frame{0x00, 0x20, 0x08, 0xd4, 0x17};
+  float temperature = 0;
+  float humidity = 0;
+  ASSERT_TRUE(parse_sensor_frame(frame.data(), frame.size(), &temperature, &humidity));
+  EXPECT_FLOAT_EQ(temperature, 20.80f);
+  EXPECT_FLOAT_EQ(humidity, 61.00f);
+}
+
+TEST(QingpingClockSensors, ParsesNegativeTemperatures) {
+  const std::vector<uint8_t> frame{0x00, 0x0c, 0xfe, 0x10, 0x27};  // -5.00 °C, 100.00 %
+  float temperature = 0;
+  float humidity = 0;
+  ASSERT_TRUE(parse_sensor_frame(frame.data(), frame.size(), &temperature, &humidity));
+  EXPECT_FLOAT_EQ(temperature, -5.00f);
+  EXPECT_FLOAT_EQ(humidity, 100.00f);
+}
+
+TEST(QingpingClockSensors, RejectsOtherFrames) {
+  float temperature = 0;
+  float humidity = 0;
+  const std::vector<uint8_t> ack{0x04, 0xff, 0x05, 0x00, 0x00};
+  EXPECT_FALSE(parse_sensor_frame(ack.data(), ack.size(), &temperature, &humidity));
+  const std::vector<uint8_t> short_frame{0x00, 0x20, 0x08};
+  EXPECT_FALSE(parse_sensor_frame(short_frame.data(), short_frame.size(), &temperature, &humidity));
+}
+
 TEST(QingpingClockFirmware, ParsesTheCapturedVersion) {
   const std::vector<uint8_t> frame{0x0b, 0x0d, 0x31, 0x2e, 0x30, 0x2e, 0x31, 0x5f, 0x30, 0x31, 0x33, 0x30};
   char version[FIRMWARE_VERSION_SIZE];

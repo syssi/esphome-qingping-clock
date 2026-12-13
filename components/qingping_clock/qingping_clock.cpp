@@ -22,6 +22,9 @@ static constexpr uint16_t CHAR_COMMAND = 0x0001;
 static constexpr uint16_t CHAR_ACK = 0x0002;
 static constexpr uint16_t CHAR_CONFIG_WRITE = 0x000B;
 static constexpr uint16_t CHAR_CONFIG_READ = 0x000C;
+static constexpr uint16_t CHAR_SENSOR = 0x0100;
+/// How long the sync waits for the live sensor data before disconnecting
+static constexpr uint32_t SENSOR_WAIT_MS = 5000;
 
 /// Timeout of a connection attempt plus one sync
 static constexpr uint32_t SYNC_TIMEOUT_MS = 60000;
@@ -82,6 +85,8 @@ void QingpingClock::dump_config() {
   LOG_TEXT_SENSOR("  ", "Status", this->status_text_sensor_);
   LOG_TEXT_SENSOR("  ", "Firmware version", this->firmware_version_text_sensor_);
   LOG_TEXT_SENSOR("  ", "Ringtone", this->ringtone_text_sensor_);
+  LOG_SENSOR("  ", "Temperature", this->temperature_sensor_);
+  LOG_SENSOR("  ", "Humidity", this->humidity_sensor_);
 }
 
 void QingpingClock::update() { this->sync(); }
@@ -239,10 +244,18 @@ void QingpingClock::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_
       }
       this->state_ = ClockState::ENABLING_NOTIFY;
       this->notifications_pending_ = 2;
+      this->sensor_received_ = false;
       if (this->parent()->register_for_notify(this->handle_ack_) != ESP_OK ||
           this->parent()->register_for_notify(this->handle_config_read_) != ESP_OK) {
         this->fail_("Enabling notifications failed");
         break;
+      }
+      if (this->handle_sensor_ != 0) {
+        if (this->parent()->register_for_notify(this->handle_sensor_) == ESP_OK) {
+          this->notifications_pending_++;
+        } else {
+          ESP_LOGW(TAG, "Enabling the live sensor data failed");
+        }
       }
       this->arm_step_timeout_("Enabling notifications timed out");
       break;
@@ -300,6 +313,8 @@ void QingpingClock::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_
           PUBLISH_STATE(this->firmware_version_text_sensor_, version);
           this->send_time_();
         }
+      } else if (this->handle_sensor_ != 0 && param->notify.handle == this->handle_sensor_) {
+        this->on_sensor_frame_(data, len);
       } else if (param->notify.handle == this->handle_config_read_) {
         if (is_config_frame(data, len)) {
           this->on_config_(data, len);
@@ -314,7 +329,7 @@ void QingpingClock::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_
           if (status != STATUS_OK) {
             ESP_LOGW(TAG, "Playing the ringtone failed: %s", status_to_string(status));
           }
-          this->finish_();
+          this->complete_();
         } else if (parse_ack(data, len, &cmd, &status) && this->state_ == ClockState::WRITING_CONFIG) {
           // The settings were written
           if (status != STATUS_OK) {
@@ -363,6 +378,11 @@ bool QingpingClock::find_handles_(esp_gatt_if_t gattc_if) {
   ok &= find(CHAR_ACK, &this->handle_ack_);
   ok &= find(CHAR_CONFIG_WRITE, &this->handle_config_write_);
   ok &= find(CHAR_CONFIG_READ, &this->handle_config_read_);
+  this->handle_sensor_ = 0;
+  if (ok && this->sensors_used_() && !find(CHAR_SENSOR, &this->handle_sensor_)) {
+    // Not fatal, the clock is set anyway
+    this->handle_sensor_ = 0;
+  }
   return ok;
 }
 
@@ -593,7 +613,7 @@ void QingpingClock::on_alarm_ack_(uint8_t status) {
 
 void QingpingClock::on_alarms_done_() {
   if (!this->preview_pending_) {
-    this->finish_();
+    this->complete_();
     return;
   }
   this->preview_pending_ = false;
@@ -604,7 +624,7 @@ void QingpingClock::on_alarms_done_() {
   this->set_timeout(STEP_ID, STEP_TIMEOUT_MS, [this]() {
     // Not fatal, the settings were written anyway
     ESP_LOGW(TAG, "No answer to the ringtone preview");
-    this->finish_();
+    this->complete_();
   });
 }
 
@@ -654,6 +674,36 @@ void QingpingClock::write_(uint16_t handle, const uint8_t *data, uint16_t len) {
 
 void QingpingClock::arm_step_timeout_(const char *message) {
   this->set_timeout(STEP_ID, STEP_TIMEOUT_MS, [this, message]() { this->fail_(message); });
+}
+
+void QingpingClock::on_sensor_frame_(const uint8_t *data, uint16_t len) {
+  float temperature = 0;
+  float humidity = 0;
+  if (!parse_sensor_frame(data, len, &temperature, &humidity))
+    return;
+  this->sensor_received_ = true;
+  ESP_LOGD(TAG, "Live sensor data: %.2f °C, %.2f %%", temperature, humidity);
+  if (this->temperature_sensor_ != nullptr)
+    this->temperature_sensor_->publish_state(temperature);
+  if (this->humidity_sensor_ != nullptr)
+    this->humidity_sensor_->publish_state(humidity);
+  if (this->state_ == ClockState::WAITING_SENSORS) {
+    this->cancel_timeout(STEP_ID);
+    this->finish_();
+  }
+}
+
+void QingpingClock::complete_() {
+  if (this->handle_sensor_ == 0 || this->sensor_received_) {
+    this->finish_();
+    return;
+  }
+  this->state_ = ClockState::WAITING_SENSORS;
+  this->set_timeout(STEP_ID, SENSOR_WAIT_MS, [this]() {
+    // Not fatal, the clock was set anyway
+    ESP_LOGW(TAG, "No live sensor data received");
+    this->finish_();
+  });
 }
 
 void QingpingClock::finish_() {
