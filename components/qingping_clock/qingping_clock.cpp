@@ -573,7 +573,7 @@ void QingpingClock::on_config_(const uint8_t *data, uint16_t len) {
   if (this->state_ == ClockState::VERIFYING_CONFIG) {
     this->cancel_timeout(STEP_ID);
     this->config_callback_.call(data, len);
-    if (!config_matches(data, len, this->writing_patch_)) {
+    if (!config_matches(data, len, this->writing_patch_())) {
       ESP_LOGW(TAG, "The clock did not take over the settings");
       // The clock rejected the values (e.g. a ringtone which is not stored in the clock): not repeated
       this->writing_changes_ = ConfigPatch{};
@@ -699,11 +699,10 @@ void QingpingClock::write_config_(const uint8_t *config, uint16_t len) {
     this->writing_changes_.merge_under(this->pending_patch_);
     this->pending_patch_ = ConfigPatch{};
   }
-  this->writing_patch_ = this->writing_changes_;
-  if (this->set_time_)
-    set_timezone(&this->writing_patch_, offset);
+  this->writing_offset_ = offset;
+  const ConfigPatch patch = this->writing_patch_();
 
-  if (config_matches(config, len, this->writing_patch_)) {
+  if (config_matches(config, len, patch)) {
     this->writing_changes_ = ConfigPatch{};
     this->on_config_done_();
     return;
@@ -718,9 +717,16 @@ void QingpingClock::write_config_(const uint8_t *config, uint16_t len) {
     ESP_LOGI(TAG, "Writing the changed settings");
   }
   this->state_ = ClockState::WRITING_CONFIG;
-  const auto frame = build_config_frame(config, len, this->writing_patch_);
+  const auto frame = build_config_frame(config, len, patch);
   this->write_(this->handle_config_write_, frame.data(), frame.size());
   this->arm_step_timeout_("Writing the settings timed out");
+}
+
+ConfigPatch QingpingClock::writing_patch_() const {
+  ConfigPatch patch = this->writing_changes_;
+  if (this->set_time_)
+    set_timezone(&patch, this->writing_offset_);
+  return patch;
 }
 
 void QingpingClock::write_(uint16_t handle, const uint8_t *data, uint16_t len) {
