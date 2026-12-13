@@ -1,0 +1,118 @@
+#include "esphome/components/qingping_clock/qingping_protocol.h"
+
+#include <gtest/gtest.h>
+
+#include <vector>
+
+namespace esphome::qingping_clock::testing {
+
+// Frames captured from a CGD1 (firmware of December 2026)
+static const std::vector<uint8_t> CONFIG_UTC_PLUS_1{0x13, 0x02, 0x01, 0x58, 0x02, 0x01, 0x0a, 0x0a, 0x1a, 0x00,
+                                                    0x00, 0x00, 0x01, 0x01, 0x00, 0xff, 0x6e, 0x70, 0xb6, 0x59};
+static const std::vector<uint8_t> CONFIG_UTC_PLUS_2{0x13, 0x02, 0x01, 0x58, 0x02, 0x01, 0x14, 0x0a, 0x1a, 0x00,
+                                                    0x00, 0x00, 0x01, 0x01, 0x00, 0xff, 0x6e, 0x70, 0xb6, 0x59};
+static constexpr Token TOKEN = {0xea, 0x60, 0x0e, 0x96, 0x42, 0x87, 0xea, 0x7d,
+                                0x17, 0x89, 0x49, 0x00, 0xda, 0x61, 0x74, 0xbd};
+
+TEST(QingpingClockAuth, BuildsTheAuthInitFrame) {
+  EXPECT_EQ(build_auth_frame(CMD_AUTH_INIT, TOKEN), (AuthFrame{0x11, 0x01, 0xea, 0x60, 0x0e, 0x96, 0x42, 0x87, 0xea,
+                                                               0x7d, 0x17, 0x89, 0x49, 0x00, 0xda, 0x61, 0x74, 0xbd}));
+}
+
+TEST(QingpingClockAuth, BuildsTheAuthConfirmFrame) {
+  const auto frame = build_auth_frame(CMD_AUTH_CONFIRM, TOKEN);
+  EXPECT_EQ(frame[0], 0x11);
+  EXPECT_EQ(frame[1], 0x02);
+  EXPECT_EQ(frame[17], 0xbd);
+}
+
+TEST(QingpingClockTime, EncodesTheTimestampLittleEndian) {
+  // 2026-12-13 11:00:00 UTC, displayed as 12:00 with a UTC offset of +60 minutes
+  EXPECT_EQ(build_time_frame(1797159600), (TimeFrame{0x05, 0x09, 0xb0, 0x7a, 0x1e, 0x6b}));
+}
+
+TEST(QingpingClockAck, ParsesTheAcknowledgements) {
+  uint8_t cmd = 0, status = 0xFF;
+  const std::vector<uint8_t> time_ok{0x04, 0xff, 0x09, 0x00, 0x00};
+  ASSERT_TRUE(parse_ack(time_ok.data(), time_ok.size(), &cmd, &status));
+  EXPECT_EQ(cmd, CMD_SET_TIME);
+  EXPECT_EQ(status, STATUS_OK);
+
+  // Auth init outside of the pairing mode
+  const std::vector<uint8_t> pairing_mode_required{0x04, 0xff, 0x01, 0x00, 0x06};
+  ASSERT_TRUE(parse_ack(pairing_mode_required.data(), pairing_mode_required.size(), &cmd, &status));
+  EXPECT_EQ(cmd, CMD_AUTH_INIT);
+  EXPECT_EQ(status, STATUS_PAIRING_MODE_REQUIRED);
+
+  // Auth confirm without a stored token
+  const std::vector<uint8_t> not_paired{0x04, 0xff, 0x02, 0x00, 0x08};
+  ASSERT_TRUE(parse_ack(not_paired.data(), not_paired.size(), &cmd, &status));
+  EXPECT_EQ(cmd, CMD_AUTH_CONFIRM);
+  EXPECT_EQ(status, STATUS_NOT_PAIRED);
+}
+
+TEST(QingpingClockAck, RejectsOtherFrames) {
+  uint8_t cmd = 0, status = 0;
+  const std::vector<uint8_t> too_short{0x04, 0xff, 0x09, 0x00};
+  EXPECT_FALSE(parse_ack(too_short.data(), too_short.size(), &cmd, &status));
+  EXPECT_FALSE(parse_ack(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), &cmd, &status));
+}
+
+TEST(QingpingClockConfig, RecognizesTheConfigFrame) {
+  EXPECT_TRUE(is_config_frame(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size()));
+  const std::vector<uint8_t> ack{0x04, 0xff, 0x01, 0x00, 0x00};
+  EXPECT_FALSE(is_config_frame(ack.data(), ack.size()));
+  EXPECT_FALSE(is_config_frame(CONFIG_UTC_PLUS_1.data(), CONFIG_MIN_SIZE - 1));
+}
+
+TEST(QingpingClockConfig, ReadsTheTimezoneOffset) {
+  EXPECT_EQ(config_timezone_offset(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size()), 60);
+  EXPECT_EQ(config_timezone_offset(CONFIG_UTC_PLUS_2.data(), CONFIG_UTC_PLUS_2.size()), 120);
+
+  auto west = CONFIG_UTC_PLUS_1;
+  west[CONFIG_TIMEZONE_MAGNITUDE] = 50;
+  west[CONFIG_TIMEZONE_SIGN] = 0;
+  EXPECT_EQ(config_timezone_offset(west.data(), west.size()), -300);
+}
+
+TEST(QingpingClockConfig, ComparesTheTimezoneOffset) {
+  EXPECT_TRUE(config_has_timezone_offset(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), 60));
+  EXPECT_FALSE(config_has_timezone_offset(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), 120));
+  EXPECT_FALSE(config_has_timezone_offset(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), -60));
+  EXPECT_TRUE(config_has_timezone_offset(CONFIG_UTC_PLUS_2.data(), CONFIG_UTC_PLUS_2.size(), 120));
+}
+
+TEST(QingpingClockConfig, BuildsTheFrameWrittenForSummerTime) {
+  // Captured write which switched the clock from +60 to +120 minutes
+  EXPECT_EQ(build_config_frame(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), 120),
+            (ConfigFrame{0x13, 0x01, 0x01, 0xff, 0xff, 0x01, 0x14, 0x0a, 0x1a, 0x00,
+                         0x00, 0x00, 0x01, 0x01, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff}));
+}
+
+TEST(QingpingClockConfig, BuildsTheFrameWrittenForWinterTime) {
+  EXPECT_EQ(build_config_frame(CONFIG_UTC_PLUS_2.data(), CONFIG_UTC_PLUS_2.size(), 60),
+            (ConfigFrame{0x13, 0x01, 0x01, 0xff, 0xff, 0x01, 0x0a, 0x0a, 0x1a, 0x00,
+                         0x00, 0x00, 0x01, 0x01, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff}));
+}
+
+TEST(QingpingClockConfig, EncodesNegativeOffsetsWithTheSignByte) {
+  const auto frame = build_config_frame(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size(), -300);
+  EXPECT_EQ(frame[CONFIG_TIMEZONE_MAGNITUDE], 50);
+  EXPECT_EQ(frame[CONFIG_TIMEZONE_SIGN], 0);
+}
+
+TEST(QingpingClockConfig, PadsAShortConfigFrame) {
+  const auto frame = build_config_frame(CONFIG_UTC_PLUS_1.data(), CONFIG_MIN_SIZE, 60);
+  EXPECT_EQ(frame[14], 0x00);
+  for (size_t i = 15; i < CONFIG_SIZE; i++)
+    EXPECT_EQ(frame[i], 0xff);
+}
+
+TEST(QingpingClockStatus, NamesTheStatusCodes) {
+  EXPECT_STREQ(status_to_string(STATUS_OK), "OK");
+  EXPECT_STREQ(status_to_string(STATUS_PAIRING_MODE_REQUIRED), "Pairing mode required");
+  EXPECT_STREQ(status_to_string(STATUS_NOT_PAIRED), "Not paired");
+  EXPECT_STREQ(status_to_string(0x42), "Unknown status");
+}
+
+}  // namespace esphome::qingping_clock::testing

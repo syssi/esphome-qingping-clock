@@ -1,0 +1,203 @@
+# Qingping CGD1 – BLE protocol to set time and timezone
+
+Verified on a CGD1 of the Mi Home flavor (`cgllc.clock.dove`) with an ESP32 running ESPHome 2026.11 (ESP-IDF),
+December 2026.
+
+Markers:
+- ✔ **verified:** tested on the device.
+- ◐ **adopted:** taken from other projects (see [Sources](#sources)), not verified on the device.
+
+## Overview
+
+The CGD1 is a Bluetooth alarm clock with a temperature and humidity sensor. It has two independent Bluetooth
+features:
+
+| Purpose | Mechanism | Key |
+|---|---|---|
+| Broadcast measurements (temperature, humidity, battery) | MiBeacon advertisements (service data `FE95`), passive | **Bindkey** from Mi Home (ESPHome `xiaomi_cgd1`) |
+| Set and configure the clock | GATT connection, Qingping protocol | **Self-chosen 16 byte token** (Qingping bond) |
+
+The Mi Home bindkey does **not** help to set the clock. ✔
+
+## Device identification
+
+- ◐ MiBeacon advertisement (service data UUID `0xFE95`) with the product id `0x0576` in bytes 2-3 (little endian).
+- ✔ MAC prefix of the test device: `58:2D:34` (Qingping).
+
+## GATT layout ✔
+
+| Service | Handles |
+|---|---|
+| `0x1800` Generic Access | 0x01-0x07 |
+| `0x1801` Generic Attribute | 0x08-0x0B |
+| `0x180A` Device Information | 0x0C-0x0E |
+| `0x180F` Battery | 0x0F-0x12 |
+| `00010203-0405-0607-0809-0a0b0c0d1912` (Telink OTA) | 0x13-0x16 |
+| `00010203-0405-0607-0809-0a0b0c0d2b20` | 0x17-0x1A |
+| `0xFE95` Xiaomi | 0x1B-0x31 |
+| **`22210000-554a-4546-5542-46534450464d` Qingping** | 0x38-0x54 |
+
+Characteristics of the Qingping service. A 16 bit UUID stands for `0000XXXX-0000-1000-8000-00805f9b34fb`.
+
+| Characteristic | Handle | Properties | Purpose |
+|---|---|---|---|
+| `0x0001` | 0x3A | write | Commands: authentication, time |
+| `0x0002` | 0x3D | notify | Acknowledgements of the commands written to `0x0001` |
+| `0x000B` | 0x41 | write | Settings: read request and write |
+| `0x000C` | 0x44 | notify | Settings, acknowledgement of a settings write |
+| `0x0100` | 0x48 | notify | ◐ sensor data |
+| `0x000D` | 0x4C | read | unknown, reads `03 00 00 00` before and after the authentication |
+| `0x0021` | 0x4F | write | ◐ audio upload (ringtones) |
+| `0x0022` | 0x52 | notify | ◐ audio upload |
+
+All writes are done with response (`ESP_GATT_WRITE_TYPE_RSP`). ✔ The negotiated MTU was 141.
+
+## Acknowledgements ✔
+
+Notification on `0x0002` (and on `0x000C` for a settings write):
+
+```
+04 ff <cmd> 00 <status>
+```
+
+Byte 3 (`00`) is a fixed separator, the status is byte 4.
+
+| Status | Meaning | |
+|---|---|---|
+| `00` | OK | ✔ |
+| `01` | Token mismatch (`11 02`) | ◐ |
+| `02` | Invalid state | ◐ |
+| `04` | Parameter error | ◐ |
+| `05` | Token length is not 16 bytes (`11 01`) | ◐ |
+| `06` | Pairing mode required: the top button is not held (`11 01`) | ✔ |
+| `07` | Flash write error | ◐ |
+| `08` | No token stored (`11 02`) | ✔ |
+| `09` | Busy (audio only) | ◐ |
+
+## Commands
+
+### Pairing: store the token `11 01` ✔
+
+```
+→ 0x0001:  11 01 <token, 16 bytes>
+← 0x0002:  04 ff 01 00 <status>
+```
+
+- The token is chosen by the client, e.g. 16 random bytes. It is not tied to the device, its MAC address or Mi Home.
+- The clock stores it in flash.
+- **Accepted only while the top button of the clock is held down.** A blinking Bluetooth icon is not enough: the
+  clock answered `06` until the button was held during the write.
+- A clock which was only paired with Mi Home had no token stored (`08` on `11 02`).
+- ◐ `11 02` with the same token should follow immediately.
+- ◐ Whether `11 01` replaces an existing token is unknown.
+
+### Authentication `11 02` ✔
+
+```
+→ 0x0001:  11 02 <token, 16 bytes>
+← 0x0002:  04 ff 02 00 <status>      00: OK, 08: no token stored, 01: wrong token
+```
+
+Required on every connection before any other command. Without a valid authentication the clock acknowledges the
+writes on GATT level (`ESP_GATTC_WRITE_CHAR_EVT`) but **silently drops the commands**: `01 02` is not answered and
+`05 09` does not change the time.
+
+### Set time and date `05 09` ✔
+
+```
+→ 0x0001:  05 09 <u32 Unix timestamp, little endian>
+← 0x0002:  04 ff 09 00 00
+```
+
+- The timestamp is **UTC** (epoch seconds). The clock adds the UTC offset of its settings for the display.
+- The date is part of the timestamp, there is no separate command.
+- Example: `1797159600` (2026-12-13 11:00:00 UTC) with a UTC offset of +60 minutes is displayed as 12:00.
+
+### Read the settings `01 02` ✔
+
+```
+→ 0x000B:  01 02
+← 0x000C:  13 02 <18 bytes>          (20 bytes in total)
+```
+
+Captured example:
+
+```
+13 02 01 58 02 01 0a 0a 1a 00 00 00 01 01 00 ff 6e 70 b6 59
+```
+
+| Byte | Example | Meaning |
+|---|---|---|
+| 0-1 | `13 02` | Header (read) |
+| 2 | `01` | ◐ Volume (1-5) |
+| 3-4 | `58 02` | unknown, ignored on write |
+| 5 | `01` | ◐ Flags. Bit 0: language (0: Chinese, 1: English). Bit 1: 12h when set. Bit 2: °F when set. Bit 4: alarms off when set |
+| 6 | `0a` | ✔ **UTC offset magnitude in 6 minute steps** (`0a`: 60 min, `14`: 120 min) |
+| 7 | `0a` | ◐ Screen light duration in seconds |
+| 8 | `1a` | ◐ Brightness. High nibble: day ÷ 10, low nibble: night ÷ 10 |
+| 9-10 | `00 00` | ◐ Night mode start (hour, minute) |
+| 11-12 | `00 01` | ◐ Night mode end (hour, minute) |
+| 13 | `01` | ✔ **Sign of the UTC offset** (1: plus, 0: minus) |
+| 14 | `00` | ◐ Night mode on/off |
+| 15-19 | `ff 6e 70 b6 59` | unknown, ignored on write |
+
+### Write the settings `13 01` ✔
+
+```
+→ 0x000B:  13 01 <18 bytes, same layout as above>
+← 0x000C:  04 ff 01 00 00
+```
+
+1. Read the settings with `01 02`.
+2. Set byte 1 to `01`, the unknown bytes 3-4 and 15-19 to `ff` (like the Qingping app).
+3. Change the fields, e.g. byte 6 = `abs(offset_minutes) / 6` and byte 13 = `offset_minutes >= 0`.
+4. Write the 20 bytes, wait for the acknowledgement, read the settings again to verify.
+
+The clock reads back `58 02` and `ff 6e 70 b6 59` after writing `ff` to these bytes, so they are ignored. All other
+settings are kept. **The UTC offset applies immediately:** the display jumped one hour ahead when changing from +60 to
++120 minutes and back when changing to +60 again.
+
+◐ Offsets which are not a multiple of 6 minutes (e.g. +05:45) cannot be represented exactly.
+
+### Further commands (not tested) ◐
+
+| Command | Characteristic | Purpose |
+|---|---|---|
+| `01 0d` | `0x000B` | Firmware version, answer `0b 0d <10 bytes ASCII>` |
+| `01 06` | `0x000B` | Read the alarms, answers `11 06 ...` (18 bytes, 3 of 19 slots each, empty slot `ff ff ff ff ff`) |
+| `07 05` | `0x000B` | Set an alarm |
+
+## Sequences
+
+### Pairing (once) ✔
+
+1. Connect, enable the notifications of `0x0002` and `0x000C`.
+2. Write `11 01 <token>` while the **top button of the clock is held**. Expected: `04 ff 01 00 00`. On `06` repeat
+   every second until the button is held.
+3. Write `11 02 <token>`. Expected: `04 ff 02 00 00`.
+4. Keep the token.
+
+### Sync ✔
+
+1. Connect (service discovery takes 3-5 s), enable the notifications of `0x0002` and `0x000C`.
+2. `11 02 <token>` → `04 ff 02 00 00`
+3. `05 09 <UTC timestamp>` → `04 ff 09 00 00`
+4. `01 02` → `13 02 ...`
+5. Only if byte 6 or 13 differs from the current UTC offset: `13 01 ...` → `04 ff 01 00 00`, then `01 02` again to
+   verify.
+6. Disconnect.
+
+A sync takes 8-10 s including the connection.
+
+## Other devices
+
+The Qingping BT Clock Lite (CGC1) uses the same service and the same `05 09` time command, but according to
+`bluetooth-clocks` without authentication and with the local time instead of UTC. It is not supported by this
+component (yet).
+
+## Sources
+
+- [ov1d1u/qingping_alarm_clock](https://github.com/ov1d1u/qingping_alarm_clock): Home Assistant integration, settings layout
+- [MrBoombastic/clOwOck](https://github.com/MrBoombastic/clOwOck): Android app, status codes, pairing button
+- [koenvervloesem/bluetooth-clocks#23](https://github.com/koenvervloesem/bluetooth-clocks/issues/23): token handshake
+- [bluetooth-clocks, Qingping module](https://bluetooth-clocks.readthedocs.io/en/latest/_modules/bluetooth_clocks/devices/qingping.html): CGC1

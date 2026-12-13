@@ -1,0 +1,71 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+/// Frames of the Qingping clock protocol, without any Bluetooth access, so they run in the host unit tests as well.
+/// See docs/PROTOCOL.md.
+namespace esphome::qingping_clock {
+
+static constexpr size_t TOKEN_SIZE = 16;
+static constexpr size_t AUTH_FRAME_SIZE = 2 + TOKEN_SIZE;
+static constexpr size_t TIME_FRAME_SIZE = 6;
+static constexpr size_t CONFIG_SIZE = 20;
+/// The clock answers the config request with at least this many bytes
+static constexpr size_t CONFIG_MIN_SIZE = 15;
+
+// Commands written to the command characteristic (0x0001), the second byte is echoed in the acknowledgement
+static constexpr uint8_t CMD_AUTH_INIT = 0x01;     // 11 01 <token>: store the token (pairing mode only)
+static constexpr uint8_t CMD_AUTH_CONFIRM = 0x02;  // 11 02 <token>: authenticate the connection
+static constexpr uint8_t CMD_SET_TIME = 0x09;      // 05 09 <u32 LE UTC timestamp>
+
+// Acknowledgement status, last byte of 04 ff <cmd> 00 <status>
+static constexpr uint8_t STATUS_OK = 0x00;
+static constexpr uint8_t STATUS_TOKEN_MISMATCH = 0x01;
+static constexpr uint8_t STATUS_INVALID_STATE = 0x02;
+static constexpr uint8_t STATUS_PARAMETER_ERROR = 0x04;
+static constexpr uint8_t STATUS_INVALID_LENGTH = 0x05;
+static constexpr uint8_t STATUS_PAIRING_MODE_REQUIRED = 0x06;
+static constexpr uint8_t STATUS_FLASH_WRITE_ERROR = 0x07;
+static constexpr uint8_t STATUS_NOT_PAIRED = 0x08;
+static constexpr uint8_t STATUS_BUSY = 0x09;
+
+/// Written to the config characteristic (0x000B) to request the settings, answered on 0x000C with 13 02 ...
+static constexpr std::array<uint8_t, 2> CONFIG_REQUEST = {0x01, 0x02};
+
+// Byte offsets of the settings frame (13 02 when read, 13 01 when written)
+static constexpr size_t CONFIG_TIMEZONE_MAGNITUDE = 6;  // offset from UTC in 6 minute steps
+static constexpr size_t CONFIG_TIMEZONE_SIGN = 13;      // 1: east of UTC (or UTC), 0: west of UTC
+
+using Token = std::array<uint8_t, TOKEN_SIZE>;
+using AuthFrame = std::array<uint8_t, AUTH_FRAME_SIZE>;
+using TimeFrame = std::array<uint8_t, TIME_FRAME_SIZE>;
+using ConfigFrame = std::array<uint8_t, CONFIG_SIZE>;
+
+/// 11 <cmd> <token>, cmd is CMD_AUTH_INIT or CMD_AUTH_CONFIRM
+AuthFrame build_auth_frame(uint8_t cmd, const Token &token);
+
+/// 05 09 <UTC timestamp, little endian>. The clock adds the timezone of its settings for the display.
+TimeFrame build_time_frame(uint32_t utc_timestamp);
+
+/// Parses an acknowledgement 04 ff <cmd> 00 <status>
+bool parse_ack(const uint8_t *data, size_t len, uint8_t *cmd, uint8_t *status);
+
+/// Whether the frame is the answer to CONFIG_REQUEST: 13 02 followed by the settings
+bool is_config_frame(const uint8_t *data, size_t len);
+
+/// The UTC offset of the settings frame in minutes
+int32_t config_timezone_offset(const uint8_t *config, size_t len);
+
+/// Whether the settings frame already holds this UTC offset (in minutes, rounded down to 6 minute steps)
+bool config_has_timezone_offset(const uint8_t *config, size_t len, int32_t offset_minutes);
+
+/// The settings frame to write (13 01 ...): the settings read from the clock with another UTC offset. The bytes
+/// the clock does not evaluate (3-4, 15-19) are 0xFF, like the Qingping app writes them.
+ConfigFrame build_config_frame(const uint8_t *config, size_t len, int32_t offset_minutes);
+
+/// Human readable status of an acknowledgement
+const char *status_to_string(uint8_t status);
+
+}  // namespace esphome::qingping_clock

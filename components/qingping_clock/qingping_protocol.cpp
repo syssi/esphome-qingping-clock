@@ -1,0 +1,104 @@
+#include "qingping_protocol.h"
+
+#include <cstdlib>
+#include <cstring>
+
+namespace esphome::qingping_clock {
+
+static constexpr uint8_t AUTH_PREFIX = 0x11;
+static constexpr uint8_t TIME_PREFIX = 0x05;
+static constexpr uint8_t ACK_PREFIX = 0x04;
+static constexpr uint8_t ACK_MARKER = 0xFF;
+static constexpr uint8_t CONFIG_PREFIX = 0x13;
+static constexpr uint8_t CONFIG_READ = 0x02;
+static constexpr uint8_t CONFIG_WRITE = 0x01;
+static constexpr int32_t TIMEZONE_STEP_MINUTES = 6;
+
+AuthFrame build_auth_frame(uint8_t cmd, const Token &token) {
+  AuthFrame frame{};
+  frame[0] = AUTH_PREFIX;
+  frame[1] = cmd;
+  memcpy(frame.data() + 2, token.data(), TOKEN_SIZE);
+  return frame;
+}
+
+TimeFrame build_time_frame(uint32_t utc_timestamp) {
+  return {TIME_PREFIX,
+          CMD_SET_TIME,
+          static_cast<uint8_t>(utc_timestamp),
+          static_cast<uint8_t>(utc_timestamp >> 8),
+          static_cast<uint8_t>(utc_timestamp >> 16),
+          static_cast<uint8_t>(utc_timestamp >> 24)};
+}
+
+bool parse_ack(const uint8_t *data, size_t len, uint8_t *cmd, uint8_t *status) {
+  if (len < 5 || data[0] != ACK_PREFIX || data[1] != ACK_MARKER)
+    return false;
+  *cmd = data[2];
+  *status = data[4];
+  return true;
+}
+
+bool is_config_frame(const uint8_t *data, size_t len) {
+  return len >= CONFIG_MIN_SIZE && data[0] == CONFIG_PREFIX && data[1] == CONFIG_READ;
+}
+
+int32_t config_timezone_offset(const uint8_t *config, size_t len) {
+  if (!is_config_frame(config, len))
+    return 0;
+  const int32_t magnitude = config[CONFIG_TIMEZONE_MAGNITUDE] * TIMEZONE_STEP_MINUTES;
+  return config[CONFIG_TIMEZONE_SIGN] != 0 ? magnitude : -magnitude;
+}
+
+static uint8_t timezone_magnitude(int32_t offset_minutes) {
+  return static_cast<uint8_t>(std::abs(offset_minutes) / TIMEZONE_STEP_MINUTES);
+}
+
+bool config_has_timezone_offset(const uint8_t *config, size_t len, int32_t offset_minutes) {
+  if (!is_config_frame(config, len))
+    return false;
+  return config[CONFIG_TIMEZONE_MAGNITUDE] == timezone_magnitude(offset_minutes) &&
+         config[CONFIG_TIMEZONE_SIGN] == (offset_minutes >= 0 ? 1 : 0);
+}
+
+ConfigFrame build_config_frame(const uint8_t *config, size_t len, int32_t offset_minutes) {
+  ConfigFrame frame{};
+  frame.fill(0xFF);
+  memcpy(frame.data(), config, len < CONFIG_SIZE ? len : CONFIG_SIZE);
+  frame[0] = CONFIG_PREFIX;
+  frame[1] = CONFIG_WRITE;
+  frame[3] = 0xFF;
+  frame[4] = 0xFF;
+  for (size_t i = 15; i < CONFIG_SIZE; i++)
+    frame[i] = 0xFF;
+  frame[CONFIG_TIMEZONE_MAGNITUDE] = timezone_magnitude(offset_minutes);
+  frame[CONFIG_TIMEZONE_SIGN] = offset_minutes >= 0 ? 1 : 0;
+  return frame;
+}
+
+const char *status_to_string(uint8_t status) {
+  switch (status) {
+    case STATUS_OK:
+      return "OK";
+    case STATUS_TOKEN_MISMATCH:
+      return "Token mismatch";
+    case STATUS_INVALID_STATE:
+      return "Invalid state";
+    case STATUS_PARAMETER_ERROR:
+      return "Parameter error";
+    case STATUS_INVALID_LENGTH:
+      return "Invalid length";
+    case STATUS_PAIRING_MODE_REQUIRED:
+      return "Pairing mode required";
+    case STATUS_FLASH_WRITE_ERROR:
+      return "Flash write error";
+    case STATUS_NOT_PAIRED:
+      return "Not paired";
+    case STATUS_BUSY:
+      return "Busy";
+    default:
+      return "Unknown status";
+  }
+}
+
+}  // namespace esphome::qingping_clock

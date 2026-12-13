@@ -1,0 +1,66 @@
+substitutions:
+  name: esp32c6-compatibility-test
+  device_description: "Verify the project builds from source on ESP32C6"
+  external_components_source: github://syssi/esphome-qingping-clock@main
+
+esphome:
+  name: ${name}
+  comment: ${device_description}
+  min_version: 2026.11.0
+
+esp32:
+  board: esp32-c6-devkitc-1
+  variant: esp32c6
+  framework:
+    type: esp-idf
+
+external_components:
+  - source: ${external_components_source}
+    refresh: 0s
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+ota:
+  platform: esphome
+
+logger:
+  level: VERY_VERBOSE
+
+api:
+  reboot_timeout: 0s
+
+time:
+  - platform: sntp
+    id: sntp_time
+    timezone: Europe/Berlin
+
+esp32_ble_tracker:
+  scan_parameters:
+    active: false
+
+ble_client:
+  - mac_address: 58:2D:34:00:00:00
+    id: client0
+    auto_connect: false
+
+qingping_clock:
+  - ble_client_id: client0
+    id: clock0
+    time_id: sntp_time
+    token: "00112233445566778899aabbccddeeff"
+
+button:
+  - platform: qingping_clock
+    qingping_clock_id: clock0
+    sync:
+      name: "${name} sync time"
+    pair:
+      name: "${name} pair"
+
+text_sensor:
+  - platform: qingping_clock
+    qingping_clock_id: clock0
+    status:
+      name: "${name} status"

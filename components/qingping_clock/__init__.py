@@ -1,0 +1,103 @@
+from esphome import automation
+import esphome.codegen as cg
+from esphome.components import ble_client, time
+import esphome.config_validation as cv
+from esphome.const import CONF_ID, CONF_TIME_ID, CONF_TIMEOUT
+from esphome.helpers import fnv1_hash
+from esphome.types import ConfigType
+
+CODEOWNERS = ["@syssi"]
+DEPENDENCIES = ["ble_client", "time"]
+AUTO_LOAD = ["text_sensor"]
+DOMAIN = "qingping_clock"
+MULTI_CONF = True
+
+CONF_QINGPING_CLOCK_ID = "qingping_clock_id"
+CONF_TOKEN = "token"
+
+TOKEN_SIZE = 16
+
+qingping_clock_ns = cg.esphome_ns.namespace("qingping_clock")
+QingpingClock = qingping_clock_ns.class_(
+    "QingpingClock", cg.PollingComponent, ble_client.BLEClientNode
+)
+SyncAction = qingping_clock_ns.class_("SyncAction", automation.Action)
+PairAction = qingping_clock_ns.class_("PairAction", automation.Action)
+
+
+def validate_token(value):
+    value = cv.string_strict(value).replace(":", "").replace(" ", "").lower()
+    if len(value) != TOKEN_SIZE * 2:
+        raise cv.Invalid(
+            f"The token must be {TOKEN_SIZE} bytes ({TOKEN_SIZE * 2} hex characters)"
+        )
+    try:
+        token = bytes.fromhex(value)
+    except ValueError as err:
+        raise cv.Invalid("The token must be hexadecimal") from err
+    if not any(token):
+        raise cv.Invalid("The token must not be all zeros")
+    return value
+
+
+QINGPING_CLOCK_COMPONENT_SCHEMA = cv.Schema(
+    {
+        cv.GenerateID(CONF_QINGPING_CLOCK_ID): cv.use_id(QingpingClock),
+    }
+)
+
+CONFIG_SCHEMA = (
+    cv.Schema(
+        {
+            # The token stored in flash is keyed by the id, so a generated id, which depends on the order of the
+            # blocks, could hand the token of one clock to another
+            cv.Required(CONF_ID): cv.declare_id(QingpingClock),
+            cv.GenerateID(CONF_TIME_ID): cv.use_id(time.RealTimeClock),
+            # Without a token the pair button generates one and keeps it in flash
+            cv.Optional(CONF_TOKEN): validate_token,
+            cv.Optional(
+                CONF_TIMEOUT, default="120s"
+            ): cv.positive_time_period_milliseconds,
+        }
+    )
+    .extend(cv.polling_component_schema("24h"))
+    .extend(ble_client.BLE_CLIENT_SCHEMA)
+)
+
+
+async def to_code(config: ConfigType) -> None:
+    var = cg.new_Pvariable(config[CONF_ID])
+    await cg.register_component(var, config)
+    await ble_client.register_ble_node(var, config)
+
+    time_ = await cg.get_variable(config[CONF_TIME_ID])
+    cg.add(var.set_time(time_))
+    cg.add(var.set_preference_key(fnv1_hash(f"{DOMAIN}{config[CONF_ID].id}")))
+    cg.add(var.set_pairing_timeout(config[CONF_TIMEOUT]))
+
+    if CONF_TOKEN in config:
+        token = bytes.fromhex(config[CONF_TOKEN])
+        cg.add(var.set_token(cg.ArrayInitializer(*token)))
+
+
+QINGPING_CLOCK_ACTION_SCHEMA = automation.maybe_simple_id(
+    {
+        cv.GenerateID(): cv.use_id(QingpingClock),
+    }
+)
+
+
+@automation.register_action(
+    "qingping_clock.sync", SyncAction, QINGPING_CLOCK_ACTION_SCHEMA, synchronous=True
+)
+async def sync_to_code(config, action_id, template_arg, args):
+    parent = await cg.get_variable(config[CONF_ID])
+    return cg.new_Pvariable(action_id, template_arg, parent)
+
+
+@automation.register_action(
+    "qingping_clock.pair", PairAction, QINGPING_CLOCK_ACTION_SCHEMA, synchronous=True
+)
+async def pair_to_code(config, action_id, template_arg, args):
+    parent = await cg.get_variable(config[CONF_ID])
+    return cg.new_Pvariable(action_id, template_arg, parent)
