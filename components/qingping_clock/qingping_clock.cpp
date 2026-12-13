@@ -52,8 +52,9 @@ static constexpr uint32_t CHANGE_ID = 5;
 static int32_t current_offset_minutes() { return ESPTime::timezone_offset() / 60; }
 
 void QingpingClock::setup() {
-  // The clock is only connected while it is synced
-  this->parent()->set_auto_connect(false);
+  // Without auto_connect the clock is only connected while it is synced
+  if (!this->keep_connected_)
+    this->parent()->set_auto_connect(false);
 
   this->pref_ = global_preferences->make_preference<StoredToken>(this->preference_key_, true);
   if (this->token_from_yaml_) {
@@ -78,11 +79,12 @@ void QingpingClock::dump_config() {
                 "  Token: %s\n"
                 "  Preference key: 0x%08" PRIX32 "\n"
                 "  Pairing timeout: %" PRIu32 " ms\n"
-                "  Set time: %s",
+                "  Set time: %s\n"
+                "  Keep connected: %s",
                 this->token_from_yaml_
                     ? LOG_STR_LITERAL("YAML")
                     : (this->token_valid_ ? LOG_STR_LITERAL("paired") : LOG_STR_LITERAL("not paired")),
-                this->preference_key_, this->pairing_timeout_, YESNO(this->set_time_));
+                this->preference_key_, this->pairing_timeout_, YESNO(this->set_time_), YESNO(this->keep_connected_));
   LOG_UPDATE_INTERVAL(this);
   LOG_TEXT_SENSOR("  ", "Status", this->status_text_sensor_);
   LOG_TEXT_SENSOR("  ", "Firmware version", this->firmware_version_text_sensor_);
@@ -116,7 +118,7 @@ void QingpingClock::sync() {
     this->publish_status_("Not paired");
     return;
   }
-  if (this->set_time_ && !this->time_->now().is_valid()) {
+  if (this->set_time_ && !this->time_->now().is_valid() && !this->connection_ready_) {
     // check_schedule_() syncs as soon as the time is valid
     ESP_LOGD(TAG, "Time not valid yet, sync postponed");
     this->sync_pending_ = true;
@@ -195,10 +197,6 @@ void QingpingClock::start_(bool pairing) {
     ESP_LOGW(TAG, "Busy, request ignored");
     return;
   }
-  if (this->parent()->state() != espbt::ClientState::IDLE) {
-    ESP_LOGW(TAG, "The BLE client is in use, request ignored");
-    return;
-  }
   this->cancel_timeout(RETRY_ID);
   this->pairing_ = pairing;
   this->sync_pending_ = false;
@@ -216,22 +214,33 @@ void QingpingClock::start_(bool pairing) {
   if (pairing) {
     ESP_LOGI(TAG, "Pairing: hold the top button of the clock until the Bluetooth icon blinks");
     this->publish_status_("Pairing: hold the top button of the clock");
+  } else if (this->connection_ready_) {
+    this->publish_status_("Syncing");
   } else {
     ESP_LOGD(TAG, "Connecting");
     this->publish_status_("Connecting");
   }
+
+  if (this->connection_ready_) {
+    // Kept connected (auto_connect or connected by hand): no connection setup needed
+    ESP_LOGD(TAG, "Using the existing connection");
+    this->on_ready_();
+    return;
+  }
+  if (this->parent()->state() != espbt::ClientState::IDLE) {
+    // Connecting already (auto_connect or by hand): continued once the services are discovered
+    return;
+  }
   // The BLE client connects on the next advertisement of the clock
+  this->own_connection_ = !this->keep_connected_;
   this->parent()->set_auto_connect(true);
 }
 
 void QingpingClock::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_t gattc_if,
                                         esp_ble_gattc_cb_param_t *param) {
-  if (this->state_ == ClockState::IDLE)
-    return;
-
   switch (event) {
     case ESP_GATTC_OPEN_EVT: {
-      if (param->open.status != ESP_GATT_OK) {
+      if (this->state_ != ClockState::IDLE && param->open.status != ESP_GATT_OK) {
         // The client retries on the next advertisement until the deadline expires
         ESP_LOGW(TAG, "Connection failed, status %d, retrying", param->open.status);
       }
@@ -239,7 +248,10 @@ void QingpingClock::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_
     }
 
     case ESP_GATTC_SEARCH_CMPL_EVT: {
-      if (this->state_ != ClockState::CONNECTING)
+      // A connection not requested by a sync (auto_connect or connected by hand) is taken over: it is
+      // authenticated and synced, then kept open for the live sensor data and faster syncs
+      this->adopting_ = this->state_ == ClockState::IDLE;
+      if (this->state_ != ClockState::CONNECTING && !this->adopting_)
         break;
       if (!this->find_handles_(gattc_if)) {
         this->fail_("Qingping service not found");
@@ -278,13 +290,23 @@ void QingpingClock::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_
         this->fail_("Enabling notifications failed");
         break;
       }
-      if (--this->notifications_pending_ == 0)
-        this->on_ready_();
+      if (--this->notifications_pending_ != 0)
+        break;
+      this->connection_ready_ = true;
+      if (this->adopting_) {
+        this->adopting_ = false;
+        this->cancel_timeout(STEP_ID);
+        this->state_ = ClockState::IDLE;
+        ESP_LOGD(TAG, "Connected, syncing over the kept connection");
+        this->sync();
+        break;
+      }
+      this->on_ready_();
       break;
     }
 
     case ESP_GATTC_WRITE_CHAR_EVT: {
-      if (param->write.status != ESP_GATT_OK) {
+      if (this->state_ != ClockState::IDLE && param->write.status != ESP_GATT_OK) {
         ESP_LOGW(TAG, "Write to handle 0x%04X rejected, status %d", param->write.handle, param->write.status);
         // While pairing the clock drops the connection after about 45 s, a write shortly before is rejected
         if (!this->pairing_)
@@ -362,6 +384,13 @@ void QingpingClock::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_
     }
 
     case ESP_GATTC_DISCONNECT_EVT: {
+      this->connection_ready_ = false;
+      this->adopting_ = false;
+      if (this->state_ == ClockState::IDLE) {
+        ESP_LOGD(TAG, "The clock disconnected");
+        this->own_connection_ = false;
+        break;
+      }
       if (this->state_ == ClockState::CONNECTING)
         break;
       if (this->pairing_ && this->state_ <= ClockState::PAIRING) {
@@ -521,7 +550,13 @@ void QingpingClock::read_firmware_() {
 }
 
 void QingpingClock::send_time_() {
-  if (!this->set_time_) {
+  this->setting_time_ = this->set_time_ && this->time_->now().is_valid();
+  if (!this->setting_time_) {
+    if (this->set_time_) {
+      // A kept connection is authenticated right away (the clock drops an unauthenticated connection after about
+      // 45 s), the time is set by the next sync once it is valid
+      ESP_LOGD(TAG, "Time not valid yet, the time is set later");
+    }
     this->request_config_(ClockState::READING_CONFIG);
     return;
   }
@@ -685,7 +720,7 @@ void QingpingClock::write_config_(const uint8_t *config, uint16_t len) {
     this->pending_patch_ = ConfigPatch{};
   }
   this->writing_patch_ = this->writing_changes_;
-  if (this->set_time_)
+  if (this->setting_time_)
     this->writing_patch_.set_timezone(offset);
 
   if (config_matches(config, len, this->writing_patch_)) {
@@ -695,7 +730,7 @@ void QingpingClock::write_config_(const uint8_t *config, uint16_t len) {
   }
 
   const int32_t clock_offset = config_timezone_offset(config, len);
-  if (this->set_time_ && clock_offset != offset) {
+  if (this->setting_time_ && clock_offset != offset) {
     ESP_LOGI(TAG, "Changing the UTC offset of the clock from %+" PRId32 " to %+" PRId32 " minutes", clock_offset,
              offset);
   }
@@ -731,7 +766,8 @@ void QingpingClock::on_sensor_frame_(const uint8_t *data, uint16_t len) {
   if (!parse_sensor_frame(data, len, &temperature, &humidity))
     return;
   this->sensor_received_ = true;
-  ESP_LOGD(TAG, "Live sensor data: %.2f °C, %.2f %%", temperature, humidity);
+  // Every second while the connection is kept open
+  ESP_LOGV(TAG, "Live sensor data: %.2f °C, %.2f %%", temperature, humidity);
   if (this->temperature_sensor_ != nullptr)
     this->temperature_sensor_->publish_state(temperature);
   if (this->humidity_sensor_ != nullptr)
@@ -757,7 +793,7 @@ void QingpingClock::complete_() {
 
 void QingpingClock::finish_() {
   const int32_t offset = current_offset_minutes();
-  if (this->set_time_) {
+  if (this->setting_time_) {
     this->synced_offset_minutes_ = offset;
     this->synced_offset_valid_ = true;
   }
@@ -768,7 +804,8 @@ void QingpingClock::finish_() {
   this->cancel_timeout(PAIRING_RETRY_ID);
   this->stop_client_();
   // Changes requested during the sync are written by the next one
-  this->sync_pending_ = this->changes_pending_() && !this->changes_settling_;
+  this->sync_pending_ =
+      (this->changes_pending_() && !this->changes_settling_) || (this->set_time_ && !this->setting_time_);
 
   char status[48];
   const auto now = this->time_->now();
@@ -815,6 +852,10 @@ void QingpingClock::fail_(const char *message, bool retry) {
 }
 
 void QingpingClock::stop_client_() {
+  // A connection kept by auto_connect or made by hand is left open
+  if (this->keep_connected_ || !this->own_connection_)
+    return;
+  this->own_connection_ = false;
   this->parent()->set_auto_connect(false);
   if (this->parent()->state() != espbt::ClientState::IDLE)
     this->parent()->disconnect();

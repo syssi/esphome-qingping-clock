@@ -58,7 +58,9 @@ esp32_ble_tracker:
 ble_client:
   - mac_address: ${mac_address}
     id: client0
-    # The component connects only to set the clock
+    # false: the component connects for a sync only and disconnects afterwards (recommended, spares the battery of
+    # the clock). true: the connection is kept open, the synced sensors are updated every second and changes are
+    # written without connecting first.
     auto_connect: false
 
 qingping_clock:

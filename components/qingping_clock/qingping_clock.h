@@ -56,6 +56,8 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   void set_pairing_timeout(uint32_t timeout) { this->pairing_timeout_ = timeout; }
   /// Whether time and timezone of the clock are set. Without, only the settings are read and written.
   void set_set_time(bool set_time) { this->set_time_ = set_time; }
+  /// The BLE client is configured with auto_connect: the connection is kept open
+  void set_keep_connected(bool keep_connected) { this->keep_connected_ = keep_connected; }
 
   SUB_SENSOR(temperature)
   SUB_SENSOR(humidity)
@@ -133,6 +135,15 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   uint32_t preference_key_{0};
   uint32_t pairing_timeout_{120000};
   bool set_time_{true};
+  bool keep_connected_{false};
+  /// Time and timezone are set by the running sync
+  bool setting_time_{false};
+  /// The notifications of the current connection are enabled
+  bool connection_ready_{false};
+  /// The current connection was made for a sync and is closed afterwards
+  bool own_connection_{false};
+  /// A connection not requested by a sync is being set up
+  bool adopting_{false};
 
   Token token_{};
   bool token_from_yaml_{false};

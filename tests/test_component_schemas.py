@@ -8,6 +8,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import esphome.config_validation as cv  # noqa: E402
+from esphome.core import CORE, ID  # noqa: E402
 
 from components import qingping_clock  # noqa: E402
 import components.qingping_clock.button as qingping_clock_button  # noqa: E402
@@ -171,3 +172,30 @@ class TestAlarmSlots:
     def test_rejects_a_slot_twice(self):
         with pytest.raises(cv.Invalid, match="once"):
             self.schema([{"slot": 1}, {"slot": 1}])
+
+
+class TestKeepConnected:
+    @staticmethod
+    def clock(client_id):
+        return {"ble_client_id": ID(client_id, is_declaration=False)}
+
+    def test_follows_auto_connect_of_the_ble_client(self, monkeypatch):
+        monkeypatch.setattr(
+            CORE,
+            "config",
+            {
+                "ble_client": [
+                    {"id": ID("client0", is_declaration=True), "auto_connect": False},
+                    {"id": ID("client1", is_declaration=True), "auto_connect": True},
+                    {"id": ID("client2", is_declaration=True)},
+                ]
+            },
+        )
+        assert qingping_clock.keep_connected(self.clock("client0")) is False
+        assert qingping_clock.keep_connected(self.clock("client1")) is True
+        # auto_connect defaults to true
+        assert qingping_clock.keep_connected(self.clock("client2")) is True
+
+    def test_unknown_client(self, monkeypatch):
+        monkeypatch.setattr(CORE, "config", {})
+        assert qingping_clock.keep_connected(self.clock("client0")) is False

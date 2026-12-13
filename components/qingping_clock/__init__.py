@@ -4,6 +4,7 @@ from esphome.components import ble_client, time
 from esphome.components.const import CONF_SLOT
 import esphome.config_validation as cv
 from esphome.const import CONF_ID, CONF_TIME_ID, CONF_TIMEOUT
+from esphome.core import CORE
 from esphome.helpers import fnv1_hash
 from esphome.types import ConfigType
 
@@ -64,6 +65,15 @@ def alarm_slots_schema(schema):
     )
 
 
+def keep_connected(config):
+    """Whether the BLE client of the clock is configured with auto_connect: the connection is kept open then"""
+    client_id = config[ble_client.CONF_BLE_CLIENT_ID]
+    for client in CORE.config.get("ble_client", []):
+        if client[CONF_ID] == client_id:
+            return client.get(ble_client.CONF_AUTO_CONNECT, True)
+    return False
+
+
 QINGPING_CLOCK_COMPONENT_SCHEMA = cv.Schema(
     {
         cv.GenerateID(CONF_QINGPING_CLOCK_ID): cv.use_id(QingpingClock),
@@ -100,6 +110,7 @@ async def to_code(config: ConfigType) -> None:
     cg.add(var.set_preference_key(fnv1_hash(f"{DOMAIN}{config[CONF_ID].id}")))
     cg.add(var.set_pairing_timeout(config[CONF_TIMEOUT]))
     cg.add(var.set_set_time(config[CONF_SET_TIME]))
+    cg.add(var.set_keep_connected(keep_connected(config)))
 
     if CONF_TOKEN in config:
         token = bytes.fromhex(config[CONF_TOKEN])
