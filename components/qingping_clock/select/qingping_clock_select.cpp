@@ -1,8 +1,6 @@
 #include "qingping_clock_select.h"
 #include "esphome/core/log.h"
 
-#include <cinttypes>
-
 #ifdef USE_ESP32
 
 namespace esphome::qingping_clock {
@@ -23,34 +21,27 @@ void QingpingClockFlagSelect::control(size_t index) {
   this->parent_->set_config_bits(CONFIG_FLAGS, this->flag_, index != 0 ? this->flag_ : 0);
 }
 
-void QingpingClockValueSelect::setup() {
+void QingpingClockByteSelect::setup() {
   this->parent_->add_on_config_callback([this](const uint8_t *config, size_t len) {
-    uint32_t value = 0;
-    if (!config_field(config, len, this->index_, this->width_, false, &value))
+    if (len <= this->index_)
       return;
-    for (size_t i = 0; i < this->values_.size(); i++) {
-      if (this->values_[i] == value) {
-        this->publish_state(i);
-        return;
-      }
+    const size_t index = static_cast<uint8_t>(config[this->index_] - this->first_value_);
+    if (index < this->size()) {
+      this->publish_state(index);
+    } else {
+      ESP_LOGD(TAG, "'%s': unknown value %u", LOG_STR_ARG(this->get_log_name()), config[this->index_]);
     }
-    // E.g. a ringtone uploaded with the app
-    ESP_LOGD(TAG, "'%s': unknown value 0x%0*" PRIX32, LOG_STR_ARG(this->get_log_name()), this->width_ * 2, value);
   });
 }
 
-void QingpingClockValueSelect::dump_config() {
+void QingpingClockByteSelect::dump_config() {
   LOG_SELECT("", "Qingping clock select", this);
-  ESP_LOGCONFIG(TAG, "  Settings byte: %u, width: %u", this->index_, this->width_);
+  ESP_LOGCONFIG(TAG, "  Settings byte: %u, first value: %u", this->index_, this->first_value_);
 }
 
-void QingpingClockValueSelect::control(size_t index) {
-  if (index >= this->values_.size())
-    return;
+void QingpingClockByteSelect::control(size_t index) {
   // The state is published once the clock confirmed the change
-  ConfigPatch patch;
-  set_config_field(&patch, this->index_, this->width_, false, this->values_[index]);
-  this->parent_->apply_config_patch(patch);
+  this->parent_->set_config_bits(this->index_, 0xFF, static_cast<uint8_t>(this->first_value_ + index));
 }
 
 }  // namespace esphome::qingping_clock
