@@ -7,20 +7,11 @@ namespace esphome::qingping_clock {
 
 ESPHOME_LOG_TAG(TAG, "qingping_clock.datetime");
 
-void QingpingClockTime::setup() {
-  this->parent_->add_on_config_callback([this](const uint8_t *config, size_t len) {
-    if (len <= this->index_ + 1u)
-      return;
-    this->hour_ = config[this->index_];
-    this->minute_ = config[this->index_ + 1];
-    this->second_ = 0;
-    this->publish_state();
-  });
-}
-
-void QingpingClockTime::dump_config() {
-  LOG_DATETIME_TIME("", "Qingping clock time", this);
-  ESP_LOGCONFIG(TAG, "  Settings byte: %u", this->index_);
+void QingpingClockTime::on_config(std::span<const uint8_t> config) {
+  this->hour_ = config[this->index_];
+  this->minute_ = config[this->index_ + 1];
+  this->second_ = 0;
+  this->publish_state();
 }
 
 void QingpingClockTime::control(const datetime::TimeCall &call) {

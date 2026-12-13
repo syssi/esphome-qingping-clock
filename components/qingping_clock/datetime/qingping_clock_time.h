@@ -9,12 +9,12 @@
 namespace esphome::qingping_clock {
 
 /// Start or end of the night window: hour and minute in two bytes of the settings
-class QingpingClockTime final : public datetime::TimeEntity, public Component {
+class QingpingClockTime final : public datetime::TimeEntity {
  public:
   void set_parent(QingpingClock *parent) { this->parent_ = parent; }
   void set_index(uint8_t index) { this->index_ = index; }
-  void setup() override;
-  void dump_config() override;
+  /// Publishes the time of the settings frame (13 02 ...) read from the clock
+  void on_config(std::span<const uint8_t> config);
 
  protected:
   void control(const datetime::TimeCall &call) override;

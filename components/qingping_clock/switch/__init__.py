@@ -1,3 +1,4 @@
+from esphome.automation import parent_ref
 import esphome.codegen as cg
 from esphome.components import switch
 from esphome.components.const import CONF_ENABLED
@@ -8,6 +9,9 @@ from .. import (
     CONF_ALARM_SLOTS,
     CONF_QINGPING_CLOCK_ID,
     CONF_SLOT,
+    CONFIG,
+    CONFIG_FLAGS,
+    CONFIG_PUBLISHER,
     QINGPING_CLOCK_COMPONENT_SCHEMA,
     alarm_slots_schema,
     qingping_clock_ns,
@@ -30,12 +34,9 @@ ICON_SNOOZE = "mdi:alarm-snooze"
 ICON_DAY = "mdi:calendar-week"
 
 QingpingClockNightModeSwitch = qingping_clock_ns.class_(
-    "QingpingClockNightModeSwitch", switch.Switch, cg.Component
+    "QingpingClockNightModeSwitch", switch.Switch
 )
 
-QingpingClockFlagSwitch = qingping_clock_ns.class_(
-    "QingpingClockFlagSwitch", switch.Switch, cg.Component
-)
 QingpingClockAlarmSwitch = qingping_clock_ns.class_(
     "QingpingClockAlarmSwitch", switch.Switch, cg.Component
 )
@@ -94,23 +95,21 @@ CONFIG_SCHEMA = QINGPING_CLOCK_COMPONENT_SCHEMA.extend(
                 entity_category=ENTITY_CATEGORY_CONFIG,
                 block_inverted=True,
                 default_restore_mode="DISABLED",
-            )
-            .extend(
+            ).extend(
                 {
                     # Written when the night mode is turned on before the clock reported a window in use
                     cv.Optional(CONF_DEFAULT_START, default="22:00"): cv.time_of_day,
                     cv.Optional(CONF_DEFAULT_END, default="07:00"): cv.time_of_day,
                 }
-            )
-            .extend(cv.COMPONENT_SCHEMA),
+            ),
             validate_window,
         ),
         cv.Optional(CONF_ALARMS): switch.switch_schema(
-            QingpingClockFlagSwitch,
+            switch.ApplySwitch,
             icon=ICON_ALARMS,
             block_inverted=True,
             default_restore_mode="DISABLED",
-        ).extend(cv.COMPONENT_SCHEMA),
+        ),
         cv.Optional(CONF_ALARM_SLOTS): alarm_slots_schema(
             {
                 cv.Optional(key): alarm_switch_schema(icon)
@@ -126,8 +125,8 @@ async def to_code(config):
     if CONF_NIGHT_MODE in config:
         conf = config[CONF_NIGHT_MODE]
         var = await switch.new_switch(conf)
-        await cg.register_component(var, conf)
         cg.add(var.set_parent(hub))
+        CONFIG_PUBLISHER.add(hub, parent_ref(var).on_config(CONFIG))
         start = conf[CONF_DEFAULT_START]
         end = conf[CONF_DEFAULT_END]
         cg.add(
@@ -135,12 +134,19 @@ async def to_code(config):
                 start["hour"], start["minute"], end["hour"], end["minute"]
             )
         )
-    if CONF_ALARMS in config:
-        conf = config[CONF_ALARMS]
-        var = await switch.new_switch(conf)
-        await cg.register_component(var, conf)
-        cg.add(var.set_parent(hub))
-        cg.add(var.set_flag(5, FLAG_ALARMS_OFF, True))
+    # The state is published once the clock confirmed a change, by the settings read afterwards
+    switches = switch.sub_switches(config, parent=hub)
+    alarms = await switches(
+        CONF_ALARMS,
+        None,
+        apply=f"set_config_bits({CONFIG_FLAGS}, {FLAG_ALARMS_OFF:#04x}, state ? 0 : {FLAG_ALARMS_OFF:#04x})",
+    )
+    if alarms is not None:
+        # Bit 4 set: all alarms off
+        on = cg.RawExpression(
+            f"({CONFIG}[{CONFIG_FLAGS}] & {FLAG_ALARMS_OFF:#04x}) == 0"
+        )
+        CONFIG_PUBLISHER.add(hub, parent_ref(alarms).publish_state(on))
     for slot in config.get(CONF_ALARM_SLOTS, []):
         for key, (index, mask, value, _) in ALARM_SWITCHES.items():
             if key in slot:

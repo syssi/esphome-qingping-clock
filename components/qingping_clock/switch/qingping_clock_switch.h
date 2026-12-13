@@ -10,14 +10,14 @@ namespace esphome::qingping_clock {
 
 /// Night mode: the clock has no switch of its own, the night brightness applies within the night window. Turning
 /// the night mode off writes a window of one minute (like the apps do), turning it on the last window in use.
-class QingpingClockNightModeSwitch final : public switch_::Switch, public Component {
+class QingpingClockNightModeSwitch final : public switch_::Switch {
  public:
   void set_parent(QingpingClock *parent) { this->parent_ = parent; }
   void set_default_window(uint8_t start_hour, uint8_t start_minute, uint8_t end_hour, uint8_t end_minute) {
     this->window_ = {start_hour, start_minute, end_hour, end_minute};
   }
-  void setup() override;
-  void dump_config() override;
+  /// Publishes the state of the settings frame (13 02 ...) read from the clock
+  void on_config(std::span<const uint8_t> config);
 
  protected:
   void write_state(bool state) override;
@@ -25,27 +25,6 @@ class QingpingClockNightModeSwitch final : public switch_::Switch, public Compon
   QingpingClock *parent_{nullptr};
   /// The window written when the night mode is turned on
   NightWindow window_{22, 0, 7, 0};
-};
-
-/// A setting stored in bits of one byte of the settings, e.g. the alarms off flag (inverted)
-class QingpingClockFlagSwitch final : public switch_::Switch, public Component {
- public:
-  void set_parent(QingpingClock *parent) { this->parent_ = parent; }
-  void set_flag(uint8_t index, uint8_t bits, bool inverted) {
-    this->index_ = index;
-    this->bits_ = bits;
-    this->inverted_flag_ = inverted;
-  }
-  void setup() override;
-  void dump_config() override;
-
- protected:
-  void write_state(bool state) override;
-
-  QingpingClock *parent_{nullptr};
-  uint8_t index_{CONFIG_FLAGS};
-  uint8_t bits_{0};
-  bool inverted_flag_{false};
 };
 
 /// A part of an alarm: on if the byte of the entry holds value within mask. Off for an empty slot.

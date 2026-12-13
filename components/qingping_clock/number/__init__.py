@@ -1,3 +1,4 @@
+from esphome.automation import parent_ref
 import esphome.codegen as cg
 from esphome.components import number
 import esphome.config_validation as cv
@@ -5,8 +6,9 @@ from esphome.const import ENTITY_CATEGORY_CONFIG, UNIT_PERCENT, UNIT_SECOND
 
 from .. import (
     CONF_QINGPING_CLOCK_ID,
+    CONFIG,
+    CONFIG_PUBLISHER,
     QINGPING_CLOCK_COMPONENT_SCHEMA,
-    qingping_clock_ns,
 )
 
 DEPENDENCIES = ["qingping_clock"]
@@ -17,10 +19,6 @@ CONF_BRIGHTNESS_DAY = "brightness_day"
 CONF_BRIGHTNESS_NIGHT = "brightness_night"
 CONF_BACKLIGHT_DURATION = "backlight_duration"
 CONF_ALARM_DURATION = "alarm_duration"
-
-QingpingClockNumber = qingping_clock_ns.class_(
-    "QingpingClockNumber", number.Number, cg.Component
-)
 
 # Field of the settings: byte, mask (fields of one byte), multiplier, min, max, step, unit, icon
 NUMBERS = {
@@ -43,18 +41,28 @@ def mask_shift(mask):
 CONFIG_SCHEMA = QINGPING_CLOCK_COMPONENT_SCHEMA.extend(
     {
         cv.Optional(key): number.number_schema(
-            QingpingClockNumber,
+            number.ApplyNumber,
             icon=icon,
             entity_category=ENTITY_CATEGORY_CONFIG,
             unit_of_measurement=unit,
-        ).extend(cv.COMPONENT_SCHEMA)
+        )
         for key, (_, _, _, _, _, _, unit, icon) in NUMBERS.items()
     }
 )
 
 
+def field_value(index, mask, multiplier, width):
+    """The C++ expression of the value of a field in the settings frame"""
+    if width == 2:
+        field = f"({CONFIG}[{index}] | ({CONFIG}[{index + 1}] << 8))"
+    else:
+        field = f"(({CONFIG}[{index}] & {mask:#04x}) >> {mask_shift(mask)})"
+    return cg.RawExpression(f"static_cast<float>({field} * {multiplier})")
+
+
 async def to_code(config):
     hub = await cg.get_variable(config[CONF_QINGPING_CLOCK_ID])
+    numbers = number.sub_numbers(config, parent=hub)
     for key, (
         index,
         mask,
@@ -65,13 +73,20 @@ async def to_code(config):
         _,
         _,
     ) in NUMBERS.items():
-        if key in config:
-            conf = config[key]
-            var = await number.new_number(
-                conf, min_value=min_value, max_value=max_value, step=step
+        width = WIDTHS.get(key, 1)
+        # The state is published once the clock confirmed a change, by the settings read afterwards
+        var = await numbers(
+            key,
+            None,
+            min_value=min_value,
+            max_value=max_value,
+            step=step,
+            apply=f"set_config_number({index}, {mask:#04x}, {width}, {multiplier}, value)",
+        )
+        if var is not None:
+            CONFIG_PUBLISHER.add(
+                hub,
+                parent_ref(var).publish_state(
+                    field_value(index, mask, multiplier, width)
+                ),
             )
-            await cg.register_component(var, conf)
-            cg.add(var.set_parent(hub))
-            cg.add(var.set_field(index, mask, mask_shift(mask), multiplier))
-            if key in WIDTHS:
-                cg.add(var.set_width(WIDTHS[key]))

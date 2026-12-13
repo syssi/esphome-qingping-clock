@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cinttypes>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -145,6 +146,18 @@ void QingpingClock::pair() {
 void QingpingClock::set_config_bits(size_t index, uint8_t bits, uint8_t value) {
   ConfigPatch patch;
   patch.set(index, bits, value);
+  this->apply_config_patch(patch);
+}
+
+void QingpingClock::set_config_number(uint8_t index, uint8_t mask, uint8_t width, uint8_t multiplier, float value) {
+  const auto field = static_cast<uint32_t>(std::lround(value / multiplier));
+  if (width == 1) {
+    const auto shift = static_cast<uint8_t>(__builtin_ctz(mask));
+    this->set_config_bits(index, mask, static_cast<uint8_t>(field << shift));
+    return;
+  }
+  ConfigPatch patch;
+  set_config_field(&patch, index, width, true, field);
   this->apply_config_patch(patch);
 }
 
@@ -611,14 +624,14 @@ void QingpingClock::on_config_(const uint8_t *data, uint16_t len) {
   }
   if (this->state_ == ClockState::READING_CONFIG) {
     this->cancel_timeout(STEP_ID);
-    this->config_callback_.call(data, len);
+    this->publish_config_(data, len);
     this->write_config_(data, len);
     return;
   }
 
   if (this->state_ == ClockState::VERIFYING_CONFIG) {
     this->cancel_timeout(STEP_ID);
-    this->config_callback_.call(data, len);
+    this->publish_config_(data, len);
     if (!config_matches(data, len, this->writing_patch_())) {
       ESP_LOGW(TAG, "The clock did not take over the settings");
       // The clock rejected the values (e.g. a ringtone which is not stored in the clock): not repeated
@@ -738,6 +751,14 @@ void QingpingClock::write_config_(const uint8_t *config, uint16_t len) {
   const auto frame = build_config_frame(config, len, patch);
   this->write_(this->handle_config_write_, frame.data(), frame.size());
   this->arm_step_timeout_("Writing the settings timed out");
+}
+
+void QingpingClock::publish_config_(const uint8_t *config, uint16_t len) {
+#ifdef USE_QINGPING_CLOCK_CONFIG_PUBLISHER
+  // is_config_frame() checked CONFIG_MIN_SIZE
+  if (this->config_publisher_ != nullptr)
+    this->config_publisher_(std::span<const uint8_t>(config, len));
+#endif
 }
 
 ConfigPatch QingpingClock::writing_patch_() const {
