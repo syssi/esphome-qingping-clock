@@ -724,8 +724,14 @@ void QingpingClock::write_config_(const uint8_t *config, uint16_t len) {
 }
 
 void QingpingClock::write_(uint16_t handle, const uint8_t *data, uint16_t len) {
+  // esp_ble_gattc_write_char() takes a mutable buffer; the longest frame is the settings frame
   uint8_t buf[CONFIG_SIZE];
-  memcpy(buf, data, std::min<size_t>(len, sizeof(buf)));
+  if (len > sizeof(buf)) {
+    ESP_LOGE(TAG, "Frame of %u bytes exceeds the write buffer", len);
+    this->fail_("Writing to the clock failed");
+    return;
+  }
+  memcpy(buf, data, len);
   char hex_buf[format_hex_pretty_size(CONFIG_SIZE)];
   ESP_LOGV(TAG, "Writing to handle 0x%04X: %s", handle, format_hex_pretty_to(hex_buf, buf, len, '.'));
   auto status = esp_ble_gattc_write_char(this->parent()->get_gattc_if(), this->parent()->get_conn_id(), handle, len,
