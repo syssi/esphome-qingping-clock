@@ -16,6 +16,7 @@ from .. import (
     CONFIG_PUBLISHER,
     QINGPING_CLOCK_COMPONENT_SCHEMA,
     alarm_slots_schema,
+    enable_alarms,
     qingping_clock_ns,
 )
 
@@ -147,7 +148,7 @@ async def to_code(config):
         )
         CONFIG_PUBLISHER.add(hub, parent_ref(alarms).publish_state(on))
     if config.get(CONF_ALARM_SLOTS):
-        cg.add(hub.enable_alarms())
+        enable_alarms(hub, config[CONF_QINGPING_CLOCK_ID])
     for slot_config in config.get(CONF_ALARM_SLOTS, []):
         slot = slot_config[CONF_SLOT]
         slot_switches = switch.sub_switches(slot_config, parent=hub)
