@@ -8,7 +8,8 @@
 
 namespace esphome::qingping_clock {
 
-/// A setting stored in a bit field of the settings: value = field * multiplier
+/// A setting stored in a bit field of one byte or in a little endian field of several bytes of the settings:
+/// value = field * multiplier
 class QingpingClockNumber final : public number::Number, public Component {
  public:
   void set_parent(QingpingClock *parent) { this->parent_ = parent; }
@@ -18,6 +19,8 @@ class QingpingClockNumber final : public number::Number, public Component {
     this->shift_ = shift;
     this->multiplier_ = multiplier;
   }
+  /// A field of several bytes, little endian. The mask applies to fields of one byte only.
+  void set_width(uint8_t width) { this->width_ = width; }
   void setup() override;
   void dump_config() override;
 
@@ -29,6 +32,7 @@ class QingpingClockNumber final : public number::Number, public Component {
   uint8_t mask_{0xFF};
   uint8_t shift_{0};
   uint8_t multiplier_{1};
+  uint8_t width_{1};
 };
 
 }  // namespace esphome::qingping_clock

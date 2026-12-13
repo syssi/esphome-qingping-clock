@@ -25,6 +25,7 @@ source and is corrected every day.
 * Display settings: 12/24 hour format, temperature unit (°C/°F) and language (English/Chinese)
 * Brightness at day and at night, duration of the backlight
 * Night mode: on/off, start and end of the night brightness
+* Sound: volume, alarm duration, the name of the ringtone and a button to play it
 * Connects only while syncing, so the battery of the clock and the BLE connection slot of the ESP32 are spared
 * Can be combined with the passive [`xiaomi_cgd1`](https://esphome.io/components/sensor/xiaomi_ble/) sensor to
   receive temperature, humidity and battery level
@@ -111,6 +112,8 @@ button:
       name: "clock sync time"
     pair:
       name: "clock pair"
+    preview_ringtone:
+      name: "clock preview ringtone"
 
 text_sensor:
   - platform: qingping_clock
@@ -119,6 +122,8 @@ text_sensor:
       name: "clock status"
     firmware_version:
       name: "clock firmware version"
+    ringtone:
+      name: "clock ringtone"
 
 select:
   - platform: qingping_clock
@@ -129,6 +134,8 @@ select:
       name: "clock temperature unit"
     language:
       name: "clock language"
+    volume:
+      name: "clock volume"
 
 number:
   - platform: qingping_clock
@@ -139,6 +146,8 @@ number:
       name: "clock brightness night"
     backlight_duration:
       name: "clock backlight duration"
+    alarm_duration:
+      name: "clock alarm duration"
 
 switch:
   - platform: qingping_clock
@@ -161,6 +170,9 @@ datetime:
 The clock has no night mode switch of its own: the night brightness applies from `night_start` to `night_end`.
 Like the apps, the night mode switch turns the night mode off by writing a window of one minute (00:00-00:01) and
 turns it on by writing the last window in use.
+
+The clock stores a single ringtone, which the apps download and upload. The `ringtone` text sensor shows its name;
+the signature of another ringtone is rejected by the clock unless its audio was uploaded.
 
 The settings are read from the clock with every sync. Changing a select or a number connects to the clock and
 writes the setting right away; all other settings of the clock are kept. The entity shows the new value once the

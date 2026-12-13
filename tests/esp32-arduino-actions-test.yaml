@@ -76,6 +76,8 @@ select:
       name: "${name} temperature unit"
     language:
       name: "${name} language"
+    volume:
+      name: "${name} volume"
   - platform: qingping_clock
     qingping_clock_id: clock1
     time_format:
@@ -90,6 +92,8 @@ number:
       name: "${name} brightness night"
     backlight_duration:
       name: "${name} backlight duration"
+    alarm_duration:
+      name: "${name} alarm duration"
 
 switch:
   - platform: qingping_clock

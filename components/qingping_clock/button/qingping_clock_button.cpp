@@ -17,6 +17,9 @@ void QingpingClockButton::press_action() {
     case QingpingClockButtonType::PAIR:
       this->parent_->pair();
       break;
+    case QingpingClockButtonType::PREVIEW_RINGTONE:
+      this->parent_->preview_ringtone();
+      break;
   }
 }
 

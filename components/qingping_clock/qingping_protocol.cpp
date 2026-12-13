@@ -1,5 +1,7 @@
 #include "qingping_protocol.h"
 
+#include <cinttypes>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -104,6 +106,52 @@ ConfigFrame build_config_frame(const uint8_t *config, size_t len, const ConfigPa
   for (size_t i = 0; i < CONFIG_SIZE; i++)
     frame[i] = (frame[i] & ~patch.mask[i]) | (patch.value[i] & patch.mask[i]);
   return frame;
+}
+
+PreviewFrame build_ringtone_preview_frame(uint8_t volume) { return {0x02, CMD_PREVIEW_RINGTONE, volume}; }
+
+bool config_field(const uint8_t *config, size_t len, size_t index, size_t width, bool little_endian, uint32_t *value) {
+  if (!is_config_frame(config, len) || width == 0 || width > 4 || index + width > len)
+    return false;
+  uint32_t result = 0;
+  for (size_t i = 0; i < width; i++) {
+    const size_t byte = little_endian ? index + width - 1 - i : index + i;
+    result = (result << 8) | config[byte];
+  }
+  *value = result;
+  return true;
+}
+
+void set_config_field(ConfigPatch *patch, size_t index, size_t width, bool little_endian, uint32_t value) {
+  for (size_t i = 0; i < width && i < 4; i++) {
+    const size_t byte = little_endian ? index + i : index + width - 1 - i;
+    patch->set(byte, 0xFF, static_cast<uint8_t>(value >> (8 * i)));
+  }
+}
+
+struct Ringtone {
+  uint32_t signature;
+  const char *name;
+};
+
+// The ringtones offered by the apps, downloaded and uploaded into the only audio slot of the clock
+static constexpr Ringtone RINGTONES[] = {
+    {0xFDC366A5, "Beep"},         {0x0961BB77, "Digital Ringtone"}, {0xBA2C2C8C, "Digital Ringtone 2"},
+    {0xEA2D4C02, "Cuckoo"},       {0x791BACB3, "Telephone"},        {0x1D019FD6, "Exotic Guitar"},
+    {0x6E70B659, "Lively Piano"}, {0x8F004886, "Story Piano"},      {0x26522519, "Forest Piano"},
+    {0xDEADDEAD, "Custom"},       {0xBEEFBEEF, "Custom"},
+};
+
+void ringtone_name(uint32_t signature, char *name, size_t size) {
+  if (size == 0)
+    return;
+  for (const auto &ringtone : RINGTONES) {
+    if (ringtone.signature == signature) {
+      snprintf(name, size, "%s", ringtone.name);
+      return;
+    }
+  }
+  snprintf(name, size, "%08" PRIX32, signature);
 }
 
 bool config_night_window(const uint8_t *config, size_t len, NightWindow *window) {

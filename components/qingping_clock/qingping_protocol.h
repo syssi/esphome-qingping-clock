@@ -37,17 +37,25 @@ static constexpr std::array<uint8_t, 2> FIRMWARE_REQUEST = {0x01, 0x0D};
 /// Size of a buffer which holds any firmware version, terminator included
 static constexpr size_t FIRMWARE_VERSION_SIZE = 32;
 
+/// Written to the config characteristic (0x000B) to play the ringtone at a volume: 02 04 <volume>
+static constexpr uint8_t CMD_PREVIEW_RINGTONE = 0x04;
+using PreviewFrame = std::array<uint8_t, 3>;
+PreviewFrame build_ringtone_preview_frame(uint8_t volume);
+
 /// Written to the config characteristic (0x000B) to request the settings, answered on 0x000C with 13 02 ...
 static constexpr std::array<uint8_t, 2> CONFIG_REQUEST = {0x01, 0x02};
 
 // Byte offsets of the settings frame (13 02 when read, 13 01 when written)
 static constexpr size_t CONFIG_TIMEZONE_MAGNITUDE = 6;  // offset from UTC in 6 minute steps
+static constexpr size_t CONFIG_VOLUME = 2;              // 1-5
+static constexpr size_t CONFIG_ALARM_DURATION = 3;      // u16 little endian, seconds the alarm rings
 static constexpr size_t CONFIG_FLAGS = 5;               // see FLAG_*
 static constexpr size_t CONFIG_BACKLIGHT = 7;           // duration of the backlight in seconds
 static constexpr size_t CONFIG_BRIGHTNESS = 8;          // high nibble: day, low nibble: night, in 10 % steps
 static constexpr size_t CONFIG_NIGHT_START = 9;         // hour and minute the night brightness starts
 static constexpr size_t CONFIG_NIGHT_END = 11;          // hour and minute the night brightness ends
 static constexpr size_t CONFIG_TIMEZONE_SIGN = 13;      // 1: east of UTC (or UTC), 0: west of UTC
+static constexpr size_t CONFIG_RINGTONE = 16;           // 4 byte signature of the ringtone
 
 // Bits of the flags byte (CONFIG_FLAGS)
 static constexpr uint8_t FLAG_ENGLISH = 0x01;     // language of the display: English when set, Chinese otherwise
@@ -95,6 +103,16 @@ bool config_matches(const uint8_t *config, size_t len, const ConfigPatch &patch)
 /// The settings frame to write (13 01 ...): the settings read from the clock with the patch applied. All other
 /// settings (alarm duration, ringtone, ...) are written back unchanged. A short frame is padded with 0xFF.
 ConfigFrame build_config_frame(const uint8_t *config, size_t len, const ConfigPatch &patch);
+
+/// Reads a field of 1 to 4 bytes of the settings frame, little endian (numbers) or big endian (frame order,
+/// signatures). Returns false if the frame is too short.
+bool config_field(const uint8_t *config, size_t len, size_t index, size_t width, bool little_endian, uint32_t *value);
+/// Changes a field of 1 to 4 bytes
+void set_config_field(ConfigPatch *patch, size_t index, size_t width, bool little_endian, uint32_t value);
+
+/// The name of a ringtone signature: one of the ringtones of the apps, "Custom" for the signatures of an own upload
+/// (clOwOck: de ad de ad, be ef be ef) or the signature in hex
+void ringtone_name(uint32_t signature, char *name, size_t size);
 
 /// A night window, start inclusive, end exclusive. The same start and end means the whole day.
 struct NightWindow {

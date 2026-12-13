@@ -71,6 +71,8 @@ button:
       name: "${name} sync time"
     pair:
       name: "${name} pair"
+    preview_ringtone:
+      name: "${name} preview ringtone"
 
 text_sensor:
   - platform: qingping_clock
@@ -79,6 +81,8 @@ text_sensor:
       name: "${name} status"
     firmware_version:
       name: "${name} firmware version"
+    ringtone:
+      name: "${name} ringtone"
 
 select:
   - platform: qingping_clock
@@ -89,6 +93,8 @@ select:
       name: "${name} temperature unit"
     language:
       name: "${name} language"
+    volume:
+      name: "${name} volume"
 
 number:
   - platform: qingping_clock
@@ -99,6 +105,8 @@ number:
       name: "${name} brightness night"
     backlight_duration:
       name: "${name} backlight duration"
+    alarm_duration:
+      name: "${name} alarm duration"
 
 switch:
   - platform: qingping_clock

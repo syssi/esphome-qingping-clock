@@ -10,13 +10,16 @@ DEPENDENCIES = ["qingping_clock"]
 CODEOWNERS = ["@syssi"]
 
 CONF_FIRMWARE_VERSION = "firmware_version"
+CONF_RINGTONE = "ringtone"
 
 ICON_STATUS = "mdi:clock-check-outline"
 ICON_FIRMWARE_VERSION = "mdi:chip"
+ICON_RINGTONE = "mdi:music-note"
 
 TEXT_SENSORS = [
     CONF_STATUS,
     CONF_FIRMWARE_VERSION,
+    CONF_RINGTONE,
 ]
 
 CONFIG_SCHEMA = QINGPING_CLOCK_COMPONENT_SCHEMA.extend(
@@ -28,6 +31,10 @@ CONFIG_SCHEMA = QINGPING_CLOCK_COMPONENT_SCHEMA.extend(
         cv.Optional(CONF_FIRMWARE_VERSION): text_sensor.text_sensor_schema(
             icon=ICON_FIRMWARE_VERSION,
             entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+        ),
+        # The ringtone stored in the clock, it can be changed by an upload only
+        cv.Optional(CONF_RINGTONE): text_sensor.text_sensor_schema(
+            icon=ICON_RINGTONE,
         ),
     }
 )

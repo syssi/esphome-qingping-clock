@@ -23,6 +23,7 @@ enum class ClockState : uint8_t {
   READING_CONFIG,    // 01 02 sent, waiting for the settings
   WRITING_CONFIG,    // 13 01 ... sent with the current UTC offset and the requested changes
   VERIFYING_CONFIG,  // 01 02 sent again, the settings must hold the written changes
+  PREVIEWING,        // 02 04 <volume> sent, the ringtone plays
 };
 
 /// Sets the time and the timezone of a Qingping CGD1 Bluetooth alarm clock.
@@ -50,12 +51,16 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
 
   SUB_TEXT_SENSOR(status)
   SUB_TEXT_SENSOR(firmware_version)
+  SUB_TEXT_SENSOR(ringtone)
 
   /// Connects to the clock and sets time and timezone
   void sync();
   /// Stores the token in the clock (the clock must be put into pairing mode), then sets time and timezone
   void pair();
   bool is_busy() const { return this->state_ != ClockState::IDLE; }
+
+  /// Plays the ringtone of the settings at their volume, after the pending changes were written
+  void preview_ringtone();
 
   /// Changes bits of the settings: written with the next sync, which starts right away
   void set_config_bits(size_t index, uint8_t bits, uint8_t value);
@@ -82,6 +87,7 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   void send_time_();
   void request_config_(ClockState next);
   void write_config_(const uint8_t *config, uint16_t len);
+  void on_config_done_();
   void write_(uint16_t handle, const uint8_t *data, uint16_t len);
   void arm_step_timeout_(const char *message);
   void finish_();
@@ -110,6 +116,8 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   ConfigPatch pending_patch_;
   /// Changes were made within the last CHANGE_DELAY_MS
   bool changes_settling_{false};
+  bool preview_pending_{false};
+  uint8_t volume_{0};
   /// Changes of the running sync: the UTC offset and the pending changes at the time the settings were read
   ConfigPatch writing_patch_;
   /// User changes of writing_patch_, given back to pending_patch_ if the write fails

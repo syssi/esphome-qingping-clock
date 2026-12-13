@@ -80,6 +80,7 @@ void QingpingClock::dump_config() {
   LOG_UPDATE_INTERVAL(this);
   LOG_TEXT_SENSOR("  ", "Status", this->status_text_sensor_);
   LOG_TEXT_SENSOR("  ", "Firmware version", this->firmware_version_text_sensor_);
+  LOG_TEXT_SENSOR("  ", "Ringtone", this->ringtone_text_sensor_);
 }
 
 void QingpingClock::update() { this->sync(); }
@@ -146,6 +147,17 @@ void QingpingClock::apply_config_patch(const ConfigPatch &patch) {
     }
     this->sync();
   });
+}
+
+void QingpingClock::preview_ringtone() {
+  this->preview_pending_ = true;
+  if (this->is_busy() || this->changes_settling_) {
+    // Played by the next sync, after the changes were written
+    if (!this->changes_settling_)
+      this->sync_pending_ = true;
+    return;
+  }
+  this->sync();
 }
 
 void QingpingClock::start_(bool pairing) {
@@ -267,6 +279,13 @@ void QingpingClock::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_
       } else if (param->notify.handle == this->handle_config_read_) {
         if (is_config_frame(data, len)) {
           this->on_config_(data, len);
+        } else if (parse_ack(data, len, &cmd, &status) && this->state_ == ClockState::PREVIEWING &&
+                   cmd == CMD_PREVIEW_RINGTONE) {
+          this->cancel_timeout(STEP_ID);
+          if (status != STATUS_OK) {
+            ESP_LOGW(TAG, "Playing the ringtone failed: %s", status_to_string(status));
+          }
+          this->finish_();
         } else if (parse_ack(data, len, &cmd, &status) && this->state_ == ClockState::WRITING_CONFIG) {
           // The settings were written
           if (status != STATUS_OK) {
@@ -419,6 +438,14 @@ void QingpingClock::request_config_(ClockState next) {
 }
 
 void QingpingClock::on_config_(const uint8_t *data, uint16_t len) {
+  if (len > CONFIG_VOLUME)
+    this->volume_ = data[CONFIG_VOLUME];
+  uint32_t signature = 0;
+  if (this->ringtone_text_sensor_ != nullptr && config_field(data, len, CONFIG_RINGTONE, 4, false, &signature)) {
+    char name[24];
+    ringtone_name(signature, name, sizeof(name));
+    PUBLISH_STATE(this->ringtone_text_sensor_, name);
+  }
   if (this->state_ == ClockState::READING_CONFIG) {
     this->cancel_timeout(STEP_ID);
     this->config_callback_.call(data, len);
@@ -431,12 +458,31 @@ void QingpingClock::on_config_(const uint8_t *data, uint16_t len) {
     this->config_callback_.call(data, len);
     if (!config_matches(data, len, this->writing_patch_)) {
       ESP_LOGW(TAG, "The clock did not take over the settings");
-      this->fail_("Writing the settings failed");
+      // The clock rejected the values (e.g. a ringtone which is not stored in the clock): not repeated
+      this->writing_changes_ = ConfigPatch{};
+      this->fail_("The clock rejected the settings");
       return;
     }
     this->writing_changes_ = ConfigPatch{};
-    this->finish_();
+    this->on_config_done_();
   }
+}
+
+void QingpingClock::on_config_done_() {
+  if (!this->preview_pending_) {
+    this->finish_();
+    return;
+  }
+  this->preview_pending_ = false;
+  ESP_LOGI(TAG, "Playing the ringtone at volume %u", this->volume_);
+  this->state_ = ClockState::PREVIEWING;
+  const auto frame = build_ringtone_preview_frame(this->volume_);
+  this->write_(this->handle_config_write_, frame.data(), frame.size());
+  this->set_timeout(STEP_ID, STEP_TIMEOUT_MS, [this]() {
+    // Not fatal, the settings were written anyway
+    ESP_LOGW(TAG, "No answer to the ringtone preview");
+    this->finish_();
+  });
 }
 
 void QingpingClock::write_config_(const uint8_t *config, uint16_t len) {
@@ -451,7 +497,7 @@ void QingpingClock::write_config_(const uint8_t *config, uint16_t len) {
 
   if (config_matches(config, len, this->writing_patch_)) {
     this->writing_changes_ = ConfigPatch{};
-    this->finish_();
+    this->on_config_done_();
     return;
   }
 
@@ -521,6 +567,8 @@ void QingpingClock::fail_(const char *message, bool retry) {
   // Changes which were not written are kept for the next sync, newer changes take precedence
   this->pending_patch_.merge_under(this->writing_changes_);
   this->writing_changes_ = ConfigPatch{};
+  // A preview later on would surprise
+  this->preview_pending_ = false;
 
   if (retry && !pairing && this->token_valid_) {
     // A clock out of range or a lost connection: try again later
