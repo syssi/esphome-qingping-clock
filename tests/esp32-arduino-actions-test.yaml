@@ -52,6 +52,7 @@ qingping_clock:
   - ble_client_id: client0
     id: clock0
     update_interval: never
+    set_time: false
   - ble_client_id: client1
     id: clock1
     timeout: 120s

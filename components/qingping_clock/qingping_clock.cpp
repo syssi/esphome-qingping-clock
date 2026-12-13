@@ -72,11 +72,12 @@ void QingpingClock::dump_config() {
                 "Qingping clock:\n"
                 "  Token: %s\n"
                 "  Preference key: 0x%08" PRIX32 "\n"
-                "  Pairing timeout: %" PRIu32 " ms",
+                "  Pairing timeout: %" PRIu32 " ms\n"
+                "  Set time: %s",
                 this->token_from_yaml_
                     ? LOG_STR_LITERAL("YAML")
                     : (this->token_valid_ ? LOG_STR_LITERAL("paired") : LOG_STR_LITERAL("not paired")),
-                this->preference_key_, this->pairing_timeout_);
+                this->preference_key_, this->pairing_timeout_, YESNO(this->set_time_));
   LOG_UPDATE_INTERVAL(this);
   LOG_TEXT_SENSOR("  ", "Status", this->status_text_sensor_);
   LOG_TEXT_SENSOR("  ", "Firmware version", this->firmware_version_text_sensor_);
@@ -86,14 +87,14 @@ void QingpingClock::dump_config() {
 void QingpingClock::update() { this->sync(); }
 
 void QingpingClock::check_schedule_() {
-  if (this->is_busy() || !this->token_valid_ || !this->time_->now().is_valid())
+  if (this->is_busy() || !this->token_valid_ || (this->set_time_ && !this->time_->now().is_valid()))
     return;
   if (this->sync_pending_) {
     // After boot, after a failure or when the time was not valid yet
     this->sync();
     return;
   }
-  if (this->synced_offset_valid_ && this->synced_offset_minutes_ != current_offset_minutes()) {
+  if (this->set_time_ && this->synced_offset_valid_ && this->synced_offset_minutes_ != current_offset_minutes()) {
     ESP_LOGI(TAG, "UTC offset changed from %+" PRId32 " to %+" PRId32 " minutes", this->synced_offset_minutes_,
              current_offset_minutes());
     this->sync();
@@ -107,7 +108,7 @@ void QingpingClock::sync() {
     this->publish_status_("Not paired");
     return;
   }
-  if (!this->time_->now().is_valid()) {
+  if (this->set_time_ && !this->time_->now().is_valid()) {
     // check_schedule_() syncs as soon as the time is valid
     ESP_LOGD(TAG, "Time not valid yet, sync postponed");
     this->sync_pending_ = true;
@@ -423,6 +424,10 @@ void QingpingClock::on_authenticated_() {
 }
 
 void QingpingClock::send_time_() {
+  if (!this->set_time_) {
+    this->request_config_(ClockState::READING_CONFIG);
+    return;
+  }
   const uint32_t timestamp = this->time_->now().timestamp;
   ESP_LOGD(TAG, "Setting the time to %" PRIu32, timestamp);
   this->state_ = ClockState::SETTING_TIME;
@@ -493,7 +498,8 @@ void QingpingClock::write_config_(const uint8_t *config, uint16_t len) {
     this->pending_patch_ = ConfigPatch{};
   }
   this->writing_patch_ = this->writing_changes_;
-  this->writing_patch_.set_timezone(offset);
+  if (this->set_time_)
+    this->writing_patch_.set_timezone(offset);
 
   if (config_matches(config, len, this->writing_patch_)) {
     this->writing_changes_ = ConfigPatch{};
@@ -502,7 +508,7 @@ void QingpingClock::write_config_(const uint8_t *config, uint16_t len) {
   }
 
   const int32_t clock_offset = config_timezone_offset(config, len);
-  if (clock_offset != offset) {
+  if (this->set_time_ && clock_offset != offset) {
     ESP_LOGI(TAG, "Changing the UTC offset of the clock from %+" PRId32 " to %+" PRId32 " minutes", clock_offset,
              offset);
   }
@@ -534,8 +540,10 @@ void QingpingClock::arm_step_timeout_(const char *message) {
 
 void QingpingClock::finish_() {
   const int32_t offset = current_offset_minutes();
-  this->synced_offset_minutes_ = offset;
-  this->synced_offset_valid_ = true;
+  if (this->set_time_) {
+    this->synced_offset_minutes_ = offset;
+    this->synced_offset_valid_ = true;
+  }
   this->state_ = ClockState::IDLE;
   this->pairing_ = false;
   this->cancel_timeout(DEADLINE_ID);
@@ -547,9 +555,19 @@ void QingpingClock::finish_() {
 
   char status[48];
   const auto now = this->time_->now();
-  snprintf(status, sizeof(status), "Synced %04u-%02u-%02u %02u:%02u (UTC%c%02" PRId32 ":%02" PRId32 ")", now.year,
-           now.month, now.day_of_month, now.hour, now.minute, offset < 0 ? '-' : '+', std::abs(offset) / 60,
-           std::abs(offset) % 60);
+  if (!this->set_time_ && !now.is_valid()) {
+    snprintf(status, sizeof(status), "Settings synced");
+  } else if (!now.is_valid()) {
+    snprintf(status, sizeof(status), "Synced");
+  } else if (!this->set_time_) {
+    // The time of the clock was not touched
+    snprintf(status, sizeof(status), "Settings synced %04u-%02u-%02u %02u:%02u", now.year, now.month, now.day_of_month,
+             now.hour, now.minute);
+  } else {
+    snprintf(status, sizeof(status), "Synced %04u-%02u-%02u %02u:%02u (UTC%c%02" PRId32 ":%02" PRId32 ")", now.year,
+             now.month, now.day_of_month, now.hour, now.minute, offset < 0 ? '-' : '+', std::abs(offset) / 60,
+             std::abs(offset) % 60);
+  }
   ESP_LOGI(TAG, "%s", status);
   this->publish_status_(status);
 }

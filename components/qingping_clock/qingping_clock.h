@@ -48,6 +48,8 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   }
   void set_preference_key(uint32_t key) { this->preference_key_ = key; }
   void set_pairing_timeout(uint32_t timeout) { this->pairing_timeout_ = timeout; }
+  /// Whether time and timezone of the clock are set. Without, only the settings are read and written.
+  void set_set_time(bool set_time) { this->set_time_ = set_time; }
 
   SUB_TEXT_SENSOR(status)
   SUB_TEXT_SENSOR(firmware_version)
@@ -100,6 +102,7 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   ESPPreferenceObject pref_;
   uint32_t preference_key_{0};
   uint32_t pairing_timeout_{120000};
+  bool set_time_{true};
 
   Token token_{};
   bool token_from_yaml_{false};
