@@ -108,6 +108,38 @@ TEST(QingpingClockConfig, PadsAShortConfigFrame) {
     EXPECT_EQ(frame[i], 0xff);
 }
 
+TEST(QingpingClockFirmware, ParsesTheCapturedVersion) {
+  const std::vector<uint8_t> frame{0x0b, 0x0d, 0x31, 0x2e, 0x30, 0x2e, 0x31, 0x5f, 0x30, 0x31, 0x33, 0x30};
+  char version[FIRMWARE_VERSION_SIZE];
+  ASSERT_TRUE(parse_firmware_frame(frame.data(), frame.size(), version, sizeof(version)));
+  EXPECT_STREQ(version, "1.0.1_0130");
+}
+
+TEST(QingpingClockFirmware, StripsThePadding) {
+  const std::vector<uint8_t> frame{0x0b, 0x0d, 0x31, 0x2e, 0x30, 0x2e, 0x31, 0x00, 0xff, 0xff, 0xff, 0xff};
+  char version[FIRMWARE_VERSION_SIZE];
+  ASSERT_TRUE(parse_firmware_frame(frame.data(), frame.size(), version, sizeof(version)));
+  EXPECT_STREQ(version, "1.0.1");
+}
+
+TEST(QingpingClockFirmware, TruncatesToTheBuffer) {
+  const std::vector<uint8_t> frame{0x0b, 0x0d, 0x31, 0x2e, 0x30, 0x2e, 0x31, 0x5f, 0x30, 0x31, 0x33, 0x30};
+  char version[6];
+  ASSERT_TRUE(parse_firmware_frame(frame.data(), frame.size(), version, sizeof(version)));
+  EXPECT_STREQ(version, "1.0.1");
+}
+
+TEST(QingpingClockFirmware, RejectsOtherFrames) {
+  char version[FIRMWARE_VERSION_SIZE];
+  const std::vector<uint8_t> ack{0x04, 0xff, 0x09, 0x00, 0x00};
+  EXPECT_FALSE(parse_firmware_frame(ack.data(), ack.size(), version, sizeof(version)));
+  // The length byte announces more bytes than received
+  const std::vector<uint8_t> truncated{0x0b, 0x0d, 0x31, 0x2e, 0x30};
+  EXPECT_FALSE(parse_firmware_frame(truncated.data(), truncated.size(), version, sizeof(version)));
+  const std::vector<uint8_t> binary{0x03, 0x0d, 0x01, 0x02};
+  EXPECT_FALSE(parse_firmware_frame(binary.data(), binary.size(), version, sizeof(version)));
+}
+
 TEST(QingpingClockStatus, NamesTheStatusCodes) {
   EXPECT_STREQ(status_to_string(STATUS_OK), "OK");
   EXPECT_STREQ(status_to_string(STATUS_PAIRING_MODE_REQUIRED), "Pairing mode required");

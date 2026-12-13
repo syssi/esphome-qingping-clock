@@ -22,7 +22,7 @@ class TestConstants:
         assert set(qingping_clock_button.BUTTONS) == {"sync", "pair"}
 
     def test_text_sensors(self):
-        assert qingping_clock_text_sensor.TEXT_SENSORS == ["status"]
+        assert qingping_clock_text_sensor.TEXT_SENSORS == ["status", "firmware_version"]
 
 
 class TestTokenValidation:

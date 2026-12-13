@@ -161,11 +161,25 @@ when the first version of this component wrote `ff` to these bytes. ✔ **The UT
 
 ◐ Offsets which are not a multiple of 6 minutes (e.g. +05:45) cannot be represented exactly.
 
+### Firmware version `01 0d` ✔
+
+```
+→ 0x0001:  01 0d
+← 0x0002:  0b 0d <ASCII>
+```
+
+The first byte counts the bytes which follow it. Captured answer of the test device (firmware `1.0.1_0130`):
+
+```
+0b 0d 31 2e 30 2e 31 5f 30 31 33 30
+```
+
+Works only after the authentication.
+
 ### Further commands (not tested) ◐
 
 | Command | Characteristic | Purpose |
 |---|---|---|
-| `01 0d` | `0x000B` | Firmware version, answer `0b 0d <10 bytes ASCII>` |
 | `01 06` | `0x000B` | Read the alarms, answers `11 06 ...` (18 bytes, 3 of 19 slots each, empty slot `ff ff ff ff ff`) |
 | `07 05` | `0x000B` | Set an alarm |
 

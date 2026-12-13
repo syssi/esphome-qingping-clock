@@ -13,7 +13,7 @@ source and is corrected every day.
 
 ## Supported devices
 
-* Qingping / ClearGrass Bluetooth Alarm Clock CGD1 (`cgllc.clock.dove`), Mi Home and Qingping+ flavor
+* Qingping / ClearGrass Bluetooth Alarm Clock CGD1 (`cgllc.clock.dove`), Mi Home and Qingping+ flavor, tested with firmware `1.0.1_0130`
 
 ## Features
 
@@ -21,6 +21,7 @@ source and is corrected every day.
 * Writes the UTC offset of the clock whenever it changes (daylight saving time), the clock switches immediately
 * Syncs after boot, every `update_interval` and on request (button or action)
 * Pairing with a button: no app and no sniffing needed
+* Firmware version of the clock
 * Connects only while syncing, so the battery of the clock and the BLE connection slot of the ESP32 are spared
 * Can be combined with the passive [`xiaomi_cgd1`](https://esphome.io/components/sensor/xiaomi_ble/) sensor to
   receive temperature, humidity and battery level
@@ -113,6 +114,8 @@ text_sensor:
     qingping_clock_id: clock0
     status:
       name: "clock status"
+    firmware_version:
+      name: "clock firmware version"
 ```
 
 ### Configuration variables
@@ -139,6 +142,7 @@ on_...:
 ```
 [D][qingping_clock:143]: Connecting
 [D][qingping_clock:279]: Acknowledgement of command 0x02: OK
+[I][qingping_clock:236]: Firmware version: 1.0.1_0130
 [D][qingping_clock:338]: Setting the time to 1797172807
 [D][qingping_clock:279]: Acknowledgement of command 0x09: OK
 [I][qingping_clock:415]: Synced 2026-12-13 15:40 (UTC+01:00)
