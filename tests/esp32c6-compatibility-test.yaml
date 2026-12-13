@@ -1,7 +1,7 @@
 substitutions:
   name: esp32c6-compatibility-test
   friendly_name: ESP32C6 compatibility test
-  device_description: "Verify the project builds from source on ESP32C6"
+  device_description: "Verify all features of the component build on ESP32C6"
   external_components_source: github://syssi/esphome-qingping-clock@main
 
 esphome:
@@ -52,6 +52,9 @@ qingping_clock:
     id: clock0
     time_id: sntp_time
     token: "00112233445566778899aabbccddeeff"
+    update_interval: 24h
+    timeout: 120s
+    set_time: true
 
 button:
   - platform: qingping_clock
@@ -60,6 +63,13 @@ button:
       name: "sync time"
     pair:
       name: "pair"
+    preview_ringtone:
+      name: "preview ringtone"
+  - platform: template
+    name: "actions"
+    on_press:
+      - qingping_clock.sync: clock0
+      - qingping_clock.pair: clock0
 
 text_sensor:
   - platform: qingping_clock
@@ -68,3 +78,103 @@ text_sensor:
       name: "status"
     firmware_version:
       name: "firmware version"
+    ringtone:
+      name: "ringtone"
+
+sensor:
+  - platform: qingping_clock
+    qingping_clock_id: clock0
+    temperature:
+      name: "temperature"
+    humidity:
+      name: "humidity"
+    battery_level:
+      name: "battery level"
+
+select:
+  - platform: qingping_clock
+    qingping_clock_id: clock0
+    time_format:
+      name: "time format"
+    temperature_unit:
+      name: "temperature unit"
+    language:
+      name: "language"
+    volume:
+      name: "volume"
+
+number:
+  - platform: qingping_clock
+    qingping_clock_id: clock0
+    brightness_day:
+      name: "brightness day"
+    brightness_night:
+      name: "brightness night"
+    backlight_duration:
+      name: "backlight duration"
+    alarm_duration:
+      name: "alarm duration"
+
+switch:
+  - platform: qingping_clock
+    qingping_clock_id: clock0
+    night_mode:
+      name: "night mode"
+      default_start: "22:00"
+      default_end: "07:00"
+    alarms:
+      name: "alarms"
+    alarm_slots:
+      - slot: 0
+        enabled:
+          name: "alarm 1"
+        snooze:
+          name: "alarm 1 snooze"
+        monday:
+          name: "alarm 1 monday"
+        tuesday:
+          name: "alarm 1 tuesday"
+        wednesday:
+          name: "alarm 1 wednesday"
+        thursday:
+          name: "alarm 1 thursday"
+        friday:
+          name: "alarm 1 friday"
+        saturday:
+          name: "alarm 1 saturday"
+        sunday:
+          name: "alarm 1 sunday"
+      - slot: 15
+        enabled:
+          name: "alarm 16"
+        snooze:
+          name: "alarm 16 snooze"
+        monday:
+          name: "alarm 16 monday"
+        tuesday:
+          name: "alarm 16 tuesday"
+        wednesday:
+          name: "alarm 16 wednesday"
+        thursday:
+          name: "alarm 16 thursday"
+        friday:
+          name: "alarm 16 friday"
+        saturday:
+          name: "alarm 16 saturday"
+        sunday:
+          name: "alarm 16 sunday"
+
+datetime:
+  - platform: qingping_clock
+    qingping_clock_id: clock0
+    night_start:
+      name: "night start"
+    night_end:
+      name: "night end"
+    alarm_slots:
+      - slot: 0
+        time:
+          name: "alarm 1 time"
+      - slot: 15
+        time:
+          name: "alarm 16 time"
