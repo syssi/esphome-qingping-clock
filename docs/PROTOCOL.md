@@ -21,7 +21,7 @@ The Mi Home bindkey does **not** help to set the clock. ✔
 
 ## Device identification
 
-- ◐ MiBeacon advertisement (service data UUID `0xFE95`) with the product id `0x0576` in bytes 2-3 (little endian).
+- ✔ MiBeacon advertisement (service data UUID `0xFE95`) with the product id `0x0576` in bytes 2-3 (little endian). ESPHome's `xiaomi_cgd1` sensor recognizes the test clock by it.
 - ✔ MAC prefix of the test device: `58:2D:34` (Qingping).
 
 ## GATT layout ✔
@@ -45,7 +45,7 @@ Characteristics of the Qingping service. A 16 bit UUID stands for `0000XXXX-0000
 | `0x0002` | 0x3D | notify | Acknowledgements of the commands written to `0x0001` |
 | `0x000B` | 0x41 | write | Settings: read request and write |
 | `0x000C` | 0x44 | notify | Settings, acknowledgement of a settings write |
-| `0x0100` | 0x48 | notify | ◐ sensor data |
+| `0x0100` | 0x48 | notify | ✔ live sensor data |
 | `0x000D` | 0x4C | read | unknown, reads `03 00 00 00` before and after the authentication |
 | `0x0021` | 0x4F | write | ◐ audio upload (ringtones) |
 | `0x0022` | 0x52 | notify | ◐ audio upload |
@@ -92,7 +92,7 @@ The first byte of every command and answer is the number of bytes which follow i
   clock accepted the token within seconds while the icon was blinking. Outside of the pairing mode (or after a short
   press) the clock answers `06`.
 - A clock which was only paired with Mi Home had no token stored (`08` on `11 02`).
-- ◐ `11 02` with the same token should follow immediately.
+- ✔ `11 02` with the same token follows immediately, on the same connection.
 - ◐ Whether `11 01` replaces an existing token is unknown.
 
 ### Authentication `11 02` ✔
@@ -162,7 +162,7 @@ An invalid alarm duration (`ff ff`) and ringtone (`ff ff ff ff`) are ignored: th
 when the first version of this component wrote `ff` to these bytes. ✔ **The UTC offset applies immediately:** the display jumped one hour ahead when changing from +60 to
 +120 minutes and back when changing to +60 again.
 
-◐ Offsets which are not a multiple of 6 minutes (e.g. +05:45) cannot be represented exactly.
+Offsets which are not a multiple of 6 minutes (e.g. +05:45) cannot be represented: byte 6 counts 6 minute steps.
 
 ### Firmware version `01 0d` ✔
 
