@@ -9,6 +9,8 @@
 #include "esphome/components/text_sensor/text_sensor.h"
 #include "qingping_protocol.h"
 
+#include <memory>
+
 #ifdef USE_ESP32
 
 namespace esphome::qingping_clock {
@@ -84,7 +86,8 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   /// Called with all alarm slots whenever the alarms were read from the clock. The alarms are read only if a
   /// callback is registered.
   template<typename F> void add_on_alarms_callback(F &&callback) {
-    this->alarms_used_ = true;
+    if (this->alarms_ == nullptr)
+      this->alarms_ = make_unique<Alarms>();
     this->alarms_callback_.add(std::forward<F>(callback));
   }
 
@@ -166,12 +169,17 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   int32_t writing_offset_{0};
   CallbackManager<void(const uint8_t *, size_t)> config_callback_;
 
-  bool alarms_used_{false};
-  AlarmTable alarms_{};
+  /// The alarms (about 400 bytes), allocated only if an alarm entity is configured
+  struct Alarms {
+    AlarmTable table{};
+    /// Changes requested by the entities, not written yet
+    AlarmPatches pending{};
+    /// Changes of the running sync, given back to pending if the write fails
+    AlarmPatches writing{};
+  };
+  std::unique_ptr<Alarms> alarms_;
   size_t alarm_slot_{0};
   bool alarms_written_{false};
-  AlarmPatches pending_alarms_{};
-  AlarmPatches writing_alarms_{};
   CallbackManager<void(const AlarmTable &)> alarms_callback_;
 
   uint16_t handle_command_{0};
