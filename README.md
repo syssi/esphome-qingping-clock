@@ -280,16 +280,22 @@ See [docs/PROTOCOL.md](docs/PROTOCOL.md).
 ## Debugging
 
 If this component doesn't work out of the box for your device please update your configuration to increase the log
-level to see details about the BLE communication:
+level to see details about the BLE communication and the frames exchanged with the clock, like the
+[esp32-example-debug.yaml](esp32-example-debug.yaml) does:
 
 ```yaml
 logger:
   level: VERY_VERBOSE
   logs:
+    esp32_ble: DEBUG
     esp32_ble_tracker: INFO
+    esp32_ble_client: DEBUG
+    ble_client: DEBUG
+    qingping_clock: VERY_VERBOSE
     scheduler: DEBUG
     component: DEBUG
     sensor: DEBUG
+    text_sensor: DEBUG
     mqtt: INFO
     mqtt.idf: INFO
     mqtt.component: INFO
