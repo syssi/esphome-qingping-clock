@@ -393,38 +393,16 @@ jobs:
           name: bundle
           path: .
 
-      - name: Update index to make "git diff-index" happy
-        run: git update-index -q --really-refresh
-
       - name: Restore Python
         uses: ./.github/actions/restore-python
         with:
           python-version: ${{ env.DEFAULT_PYTHON }}
           cache-key: ${{ needs.common.outputs.cache-key }}
 
-      - name: Cache platformio
-        if: github.ref == 'refs/heads/main'
-        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7  # v5.0.4
-        with:
-          path: ~/.platformio
-          key: platformio-host-${{ hashFiles('esphome/platformio.ini') }}
-          restore-keys: platformio-host-
-
-      - name: Cache platformio
-        if: github.ref != 'refs/heads/main'
-        uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7  # v5.0.4
-        with:
-          path: ~/.platformio
-          key: platformio-host-${{ hashFiles('esphome/platformio.ini') }}
-          restore-keys: platformio-host-
-
-      - name: Run C++ unit tests
+      - name: Run cpp_unit_test.py
         run: |
           . venv/bin/activate
           script/cpp_unit_test.py qingping_clock
-        env:
-          PLATFORMIO_LIBDEPS_DIR: ~/.platformio/libdeps
-          ASAN_OPTIONS: detect_leaks=0
 
   pytest:
     name: Run pytest
