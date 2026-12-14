@@ -398,10 +398,11 @@ TEST(QingpingClockFirmware, RejectsOtherFrames) {
 }
 
 TEST(QingpingClockStatus, NamesTheStatusCodes) {
-  EXPECT_STREQ(status_to_string(STATUS_OK), "OK");
-  EXPECT_STREQ(status_to_string(STATUS_PAIRING_MODE_REQUIRED), "Pairing mode required");
-  EXPECT_STREQ(status_to_string(STATUS_NOT_PAIRED), "Not paired");
-  EXPECT_STREQ(status_to_string(0x42), "Unknown status");
+  EXPECT_STREQ(status_to_string(STATUS_OK).data(), "OK");
+  EXPECT_STREQ(status_to_string(STATUS_PAIRING_MODE_REQUIRED).data(), "Pairing mode required");
+  EXPECT_STREQ(status_to_string(STATUS_NOT_PAIRED).data(), "Not paired");
+  EXPECT_STREQ(status_to_string(0x03).data(), "Unknown status 0x03");
+  EXPECT_STREQ(status_to_string(0xFF).data(), "Unknown status 0xFF");
 }
 
 }  // namespace esphome::qingping_clock::testing

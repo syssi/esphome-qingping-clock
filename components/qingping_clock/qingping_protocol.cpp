@@ -231,29 +231,46 @@ bool parse_firmware_frame(const uint8_t *data, size_t len, char *version, size_t
   return out > 0;
 }
 
-const char *status_to_string(uint8_t status) {
+StatusText status_to_string(uint8_t status) {
+  const char *name = nullptr;
   switch (status) {
     case STATUS_OK:
-      return "OK";
+      name = "OK";
+      break;
     case STATUS_TOKEN_MISMATCH:
-      return "Token mismatch";
+      name = "Token mismatch";
+      break;
     case STATUS_INVALID_STATE:
-      return "Invalid state";
+      name = "Invalid state";
+      break;
     case STATUS_PARAMETER_ERROR:
-      return "Parameter error";
+      name = "Parameter error";
+      break;
     case STATUS_INVALID_LENGTH:
-      return "Invalid length";
+      name = "Invalid length";
+      break;
     case STATUS_PAIRING_MODE_REQUIRED:
-      return "Pairing mode required";
+      name = "Pairing mode required";
+      break;
     case STATUS_FLASH_WRITE_ERROR:
-      return "Flash write error";
+      name = "Flash write error";
+      break;
     case STATUS_NOT_PAIRED:
-      return "Not paired";
+      name = "Not paired";
+      break;
     case STATUS_BUSY:
-      return "Busy";
+      name = "Busy";
+      break;
     default:
-      return "Unknown status";
+      break;
   }
+  StatusText text{};
+  if (name != nullptr) {
+    snprintf(text.data(), text.size(), "%s", name);
+  } else {
+    snprintf(text.data(), text.size(), "Unknown status 0x%02X", status);
+  }
+  return text;
 }
 
 }  // namespace esphome::qingping_clock
