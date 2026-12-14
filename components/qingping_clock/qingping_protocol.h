@@ -213,7 +213,8 @@ void set_night_window(ConfigPatch *patch, const NightWindow &window);
 /// follow it. The version is null-terminated, padding (0x00, 0xFF) is stripped.
 bool parse_firmware_frame(const uint8_t *data, size_t len, char *version, size_t version_size);
 
-/// Human readable status of an acknowledgement
-const char *status_to_string(uint8_t status);
+/// Human readable status of an acknowledgement, "Unknown status 0x03" for a code without a name
+using StatusText = std::array<char, 24>;
+StatusText status_to_string(uint8_t status);
 
 }  // namespace esphome::qingping_clock

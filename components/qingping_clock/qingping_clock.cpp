@@ -359,13 +359,13 @@ void QingpingClock::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_
                    cmd == CMD_TEST_TONE) {
           this->cancel_timeout(STEP_ID);
           if (status != STATUS_OK) {
-            ESP_LOGW(TAG, "Playing the test tone failed: %s", status_to_string(status));
+            ESP_LOGW(TAG, "Playing the test tone failed: %s", status_to_string(status).data());
           }
           this->next_step_();
         } else if (parse_ack(data, len, &cmd, &status) && this->state_ == ClockState::WRITING_CONFIG) {
           // The settings were written
           if (status != STATUS_OK) {
-            ESP_LOGW(TAG, "Writing the settings failed: %s", status_to_string(status));
+            ESP_LOGW(TAG, "Writing the settings failed: %s", status_to_string(status).data());
             this->fail_("Writing the settings failed");
             break;
           }
@@ -457,7 +457,7 @@ void QingpingClock::on_ready_() {
 }
 
 void QingpingClock::on_ack_(uint8_t cmd, uint8_t status) {
-  ESP_LOGD(TAG, "Acknowledgement of command 0x%02X: %s", cmd, status_to_string(status));
+  ESP_LOGD(TAG, "Acknowledgement of command 0x%02X: %s", cmd, status_to_string(status).data());
 
   if (this->state_ == ClockState::PAIRING && cmd == CMD_AUTH_INIT) {
     if (status == STATUS_PAIRING_MODE_REQUIRED) {
@@ -469,7 +469,7 @@ void QingpingClock::on_ack_(uint8_t cmd, uint8_t status) {
       return;
     }
     if (status != STATUS_OK) {
-      this->fail_(status_to_string(status));
+      this->fail_(status_to_string(status).data());
       return;
     }
     ESP_LOGI(TAG, "The clock stored the token");
@@ -482,9 +482,9 @@ void QingpingClock::on_ack_(uint8_t cmd, uint8_t status) {
   if (this->state_ == ClockState::AUTHENTICATING && cmd == CMD_AUTH_CONFIRM) {
     this->cancel_timeout(STEP_ID);
     if (status != STATUS_OK) {
-      ESP_LOGW(TAG, "Authentication failed: %s. Pair the clock again.", status_to_string(status));
+      ESP_LOGW(TAG, "Authentication failed: %s. Pair the clock again.", status_to_string(status).data());
       // Not retried, the token does not change by itself
-      this->fail_(status == STATUS_NOT_PAIRED ? "Not paired" : status_to_string(status), false);
+      this->fail_(status_to_string(status).data(), false);
       return;
     }
     if (this->pairing_ && !this->token_valid_) {
@@ -724,7 +724,8 @@ void QingpingClock::write_next_alarm_(size_t slot) {
 void QingpingClock::on_alarm_ack_(uint8_t status) {
   this->cancel_timeout(STEP_ID);
   if (status != STATUS_OK) {
-    ESP_LOGW(TAG, "Writing alarm %u failed: %s", static_cast<unsigned>(this->alarm_slot_), status_to_string(status));
+    ESP_LOGW(TAG, "Writing alarm %u failed: %s", static_cast<unsigned>(this->alarm_slot_),
+             status_to_string(status).data());
     this->alarms_->writing = AlarmPatches{};
     this->fail_("The clock rejected an alarm");
     return;
