@@ -288,7 +288,7 @@ logger:
   level: VERY_VERBOSE
   logs:
     esp32_ble: DEBUG
-    esp32_ble_tracker: DEBUG
+    esp32_ble_tracker: INFO
     esp32_ble_client: DEBUG
     ble_client: DEBUG
     qingping_clock: VERY_VERBOSE
