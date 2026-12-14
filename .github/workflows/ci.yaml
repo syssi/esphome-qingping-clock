@@ -455,7 +455,7 @@ jobs:
       - name: Validate example configurations
         run: |
           . venv/bin/activate
-          echo -e "wifi_ssid: ssid\nwifi_password: password\nmqtt_host: host\nmqtt_username: username\nmqtt_password: password" > secrets.yaml
+          echo -e "wifi_ssid: ssid\nwifi_password: password\nmqtt_host: host\nmqtt_username: username\nmqtt_password: password\nclock0_mac_address: 58:2D:34:00:00:00\nclock1_mac_address: 58:2D:34:00:00:01\nclock0_bindkey: 00112233445566778899aabbccddeeff" > secrets.yaml
           for YAML in esp*.yaml; do
             esphome -s external_components_source components config $YAML
           done
@@ -463,7 +463,7 @@ jobs:
       - name: Validate test configurations
         run: |
           . venv/bin/activate
-          echo -e "wifi_ssid: ssid\nwifi_password: password\nmqtt_host: host\nmqtt_username: username\nmqtt_password: password" > tests/secrets.yaml
+          echo -e "wifi_ssid: ssid\nwifi_password: password\nmqtt_host: host\nmqtt_username: username\nmqtt_password: password\nclock0_mac_address: 58:2D:34:00:00:00\nclock1_mac_address: 58:2D:34:00:00:01\nclock0_bindkey: 00112233445566778899aabbccddeeff" > tests/secrets.yaml
           for YAML in tests/*.yaml; do
             esphome -s external_components_source ../components config $YAML
           done
@@ -506,7 +506,7 @@ jobs:
       - name: Compile example configurations
         run: |
           . venv/bin/activate
-          echo -e "wifi_ssid: ssid\nwifi_password: password\nmqtt_host: host\nmqtt_username: username\nmqtt_password: password" > secrets.yaml
+          echo -e "wifi_ssid: ssid\nwifi_password: password\nmqtt_host: host\nmqtt_username: username\nmqtt_password: password\nclock0_mac_address: 58:2D:34:00:00:00\nclock1_mac_address: 58:2D:34:00:00:01\nclock0_bindkey: 00112233445566778899aabbccddeeff" > secrets.yaml
           for YAML in esp*.yaml; do
             esphome -s external_components_source components compile $YAML
           done
@@ -516,7 +516,7 @@ jobs:
       - name: Compile test configurations
         run: |
           . venv/bin/activate
-          echo -e "wifi_ssid: ssid\nwifi_password: password\nmqtt_host: host\nmqtt_username: username\nmqtt_password: password" > tests/secrets.yaml
+          echo -e "wifi_ssid: ssid\nwifi_password: password\nmqtt_host: host\nmqtt_username: username\nmqtt_password: password\nclock0_mac_address: 58:2D:34:00:00:00\nclock1_mac_address: 58:2D:34:00:00:01\nclock0_bindkey: 00112233445566778899aabbccddeeff" > tests/secrets.yaml
           for YAML in tests/*.yaml; do
             esphome -s external_components_source ../components compile $YAML
           done

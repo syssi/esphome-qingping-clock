@@ -43,10 +43,10 @@ time:
 esp32_ble_tracker:
 
 ble_client:
-  - mac_address: 58:2D:34:00:00:00
+  - mac_address: !secret clock0_mac_address
     id: client0
     auto_connect: false
-  - mac_address: 58:2D:34:00:00:01
+  - mac_address: !secret clock1_mac_address
     id: client1
     auto_connect: false
 
