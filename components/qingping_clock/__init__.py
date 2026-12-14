@@ -6,7 +6,7 @@ from esphome.components import ble_client, time
 from esphome.components.const import CONF_SLOT
 import esphome.config_validation as cv
 from esphome.const import CONF_ID, CONF_TIME_ID, CONF_TIMEOUT
-from esphome.core import ID, core_data_accessor
+from esphome.core import CORE, ID
 import esphome.final_validate as fv
 from esphome.helpers import fnv1_hash
 from esphome.types import ConfigType
@@ -99,8 +99,22 @@ def validate_max_retries(value):
         ) from err
 
 
+# The code generation helpers below came with ESPHome 2026.12.0. With an older ESPHome the module is still imported,
+# so that require_esphome_version() reports the version instead of an import error.
+class _MissingHubFunction:
+    """Stands in for cg.HubFunction on an ESPHome older than 2026.12.0, whose validation fails anyway"""
+
+    def __init__(self, *args, **kwargs) -> None:
+        pass
+
+    def param(self, name: str) -> str:
+        return name
+
+
+_HubFunction = getattr(cg, "HubFunction", _MissingHubFunction)
+
 # Publishes the entities of the settings from the settings frame (13 02 ...), which holds at least 15 bytes
-CONFIG_PUBLISHER = cg.HubFunction(
+CONFIG_PUBLISHER = _HubFunction(
     "config",
     cg.void,
     [(cg.std_span.template(cg.uint8.operator("const")), "config")],
@@ -109,7 +123,7 @@ CONFIG_PUBLISHER = cg.HubFunction(
 CONFIG = CONFIG_PUBLISHER.param("config")
 # Publishes the alarm entities from the 16 alarm slots read from the clock
 AlarmTable = qingping_clock_ns.class_("AlarmTable")
-ALARMS_PUBLISHER = cg.HubFunction(
+ALARMS_PUBLISHER = _HubFunction(
     "alarms",
     cg.void,
     [(AlarmTable.const_ref(), "alarms")],
@@ -125,7 +139,8 @@ class QingpingClockData:
     alarm_storage: set[str] = field(default_factory=set)
 
 
-_get_data = core_data_accessor(DOMAIN, QingpingClockData)
+def _get_data() -> QingpingClockData:
+    return CORE.data.setdefault(DOMAIN, QingpingClockData())
 
 
 def enable_alarms(hub, hub_id: ID) -> None:
@@ -147,8 +162,8 @@ QINGPING_CLOCK_COMPONENT_SCHEMA = cv.Schema(
 )
 
 CONFIG_SCHEMA = cv.All(
-    # The code generation helpers (sub_sensors, Apply* entities, HubFunction) came with 2026.11.0
-    cv.require_esphome_version(2026, 11, 0),
+    # The code generation helpers (HubFunction, HUB_PUBLISHER, static_storage) came with 2026.12.0
+    cv.require_esphome_version(2026, 12, 0),
     cv.Schema(
         {
             # The token stored in flash is keyed by the id, so a generated id, which depends on the order of the
