@@ -100,7 +100,7 @@ void QingpingClock::check_schedule_() {
   if (this->is_busy() || !this->token_valid_ || (this->set_time_ && !this->time_->now().is_valid()))
     return;
   if (this->sync_pending_) {
-    // After boot, when the time was not valid yet or changes were made during a sync
+    // After boot, when the time was not valid yet, changes were made during a sync or the BLE client was in use
     this->sync();
     return;
   }
@@ -219,7 +219,13 @@ void QingpingClock::start_(bool pairing) {
     return;
   }
   if (this->parent()->state() != espbt::ClientState::IDLE) {
-    ESP_LOGW(TAG, "The BLE client is in use, request ignored");
+    if (pairing) {
+      ESP_LOGW(TAG, "The BLE client is in use, pairing ignored");
+      return;
+    }
+    // E.g. still disconnecting from the last sync: check_schedule_() syncs once the client is idle
+    ESP_LOGD(TAG, "The BLE client is in use, sync postponed");
+    this->sync_pending_ = true;
     return;
   }
   this->cancel_timeout(RETRY_ID);
