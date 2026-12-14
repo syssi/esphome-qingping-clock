@@ -43,7 +43,7 @@ esp32_ble_tracker:
     active: false
 
 ble_client:
-  - mac_address: 58:2D:34:00:00:00
+  - mac_address: !secret clock0_mac_address
     id: client0
     auto_connect: false
 

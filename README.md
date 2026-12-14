@@ -64,6 +64,13 @@ wifi_password: MY_WIFI_PASSWORD
 mqtt_host: MY_MQTT_HOST
 mqtt_username: MY_MQTT_USERNAME
 mqtt_password: MY_MQTT_PASSWORD
+
+# Use the MAC address and the Mi Home bindkey of your clock
+clock0_mac_address: MY_CLOCK_MAC_ADDRESS
+clock0_bindkey: MY_CLOCK_BINDKEY
+
+# Optional: the token of an already paired clock (commented out in the example)
+clock0_token: MY_CLOCK_TOKEN
 EOF
 
 # Validate the configuration, create a binary, upload it, and start logs
@@ -104,7 +111,7 @@ time:
 esp32_ble_tracker:
 
 ble_client:
-  - mac_address: 58:2D:34:00:00:00
+  - mac_address: !secret clock0_mac_address
     id: client0
     auto_connect: false
 

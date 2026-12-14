@@ -3,9 +3,6 @@ substitutions:
   friendly_name: Qingping Clock
   device_description: "Set time and timezone of a Qingping CGD1 Bluetooth alarm clock"
   external_components_source: github://syssi/esphome-qingping-clock@main
-  mac_address: 58:2D:34:00:00:00
-  # Mi Home bindkey of the clock, decrypts the advertisements of the xiaomi_cgd1 sensor (not the token below)
-  bindkey: "00112233445566778899aabbccddeeff"
 
 esphome:
   name: ${name}
@@ -56,7 +53,7 @@ esp32_ble_tracker:
     active: false
 
 ble_client:
-  - mac_address: ${mac_address}
+  - mac_address: !secret clock0_mac_address
     id: client0
     # Required: the component connects for a sync only and disconnects afterwards
     auto_connect: false
@@ -74,7 +71,7 @@ qingping_clock:
     max_retries: 5
     # Optional: the token of an already paired clock (32 hex characters). Without it the pair button generates
     # a token and keeps it in flash.
-    # token: "00112233445566778899aabbccddeeff"
+    # token: !secret clock0_token
 
 button:
   - platform: qingping_clock
@@ -189,8 +186,9 @@ sensor:
   # receives temperature, humidity and the battery level from the advertisements, every few seconds and without
   # connecting to the clock
   - platform: xiaomi_cgd1
-    mac_address: ${mac_address}
-    bindkey: ${bindkey}
+    mac_address: !secret clock0_mac_address
+    # Mi Home bindkey of the clock, decrypts the advertisements of the xiaomi_cgd1 sensor (not the token above)
+    bindkey: !secret clock0_bindkey
     temperature:
       name: "temperature"
     humidity:
