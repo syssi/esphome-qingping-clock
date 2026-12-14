@@ -29,7 +29,7 @@ class TestConstants:
         assert set(qingping_clock_button.BUTTONS) == {
             "sync",
             "pair",
-            "preview_ringtone",
+            "test_volume",
         }
 
     def test_selects(self):

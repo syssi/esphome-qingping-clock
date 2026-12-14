@@ -202,8 +202,8 @@ void QingpingClock::schedule_changes_() {
   });
 }
 
-void QingpingClock::preview_ringtone() {
-  this->preview_pending_ = true;
+void QingpingClock::test_volume() {
+  this->test_volume_pending_ = true;
   if (this->is_busy() || this->changes_settling_) {
     // Played by the next sync, after the changes were written
     if (!this->changes_settling_)
@@ -349,11 +349,11 @@ void QingpingClock::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_
         } else if (parse_ack(data, len, &cmd, &status) && this->state_ == ClockState::WRITING_ALARMS &&
                    cmd == CMD_SET_ALARM) {
           this->on_alarm_ack_(status);
-        } else if (parse_ack(data, len, &cmd, &status) && this->state_ == ClockState::PREVIEWING &&
-                   cmd == CMD_PREVIEW_RINGTONE) {
+        } else if (parse_ack(data, len, &cmd, &status) && this->state_ == ClockState::TESTING_VOLUME &&
+                   cmd == CMD_TEST_TONE) {
           this->cancel_timeout(STEP_ID);
           if (status != STATUS_OK) {
-            ESP_LOGW(TAG, "Playing the ringtone failed: %s", status_to_string(status));
+            ESP_LOGW(TAG, "Playing the test tone failed: %s", status_to_string(status));
           }
           this->next_step_();
         } else if (parse_ack(data, len, &cmd, &status) && this->state_ == ClockState::WRITING_CONFIG) {
@@ -570,15 +570,15 @@ bool QingpingClock::start_step_(SyncStep step) {
       this->arm_step_timeout_("Reading the alarms timed out");
       return true;
 
-    case SyncStep::PREVIEW: {
-      if (!this->preview_pending_)
+    case SyncStep::TEST_VOLUME: {
+      if (!this->test_volume_pending_)
         return false;
-      this->preview_pending_ = false;
-      ESP_LOGI(TAG, "Playing the ringtone at volume %u", this->volume_);
-      this->state_ = ClockState::PREVIEWING;
-      const auto frame = build_ringtone_preview_frame(this->volume_);
+      this->test_volume_pending_ = false;
+      ESP_LOGI(TAG, "Playing the test tone at volume %u", this->volume_);
+      this->state_ = ClockState::TESTING_VOLUME;
+      const auto frame = build_test_tone_frame(this->volume_);
       this->write_(this->handle_config_write_, frame.data(), frame.size());
-      this->arm_optional_step_timeout_("No answer to the ringtone preview");
+      this->arm_optional_step_timeout_("No answer to the test tone");
       return true;
     }
 
@@ -859,8 +859,8 @@ void QingpingClock::fail_(const char *message, bool retry) {
       this->alarms_->pending[slot].merge_under(this->alarms_->writing[slot]);
     this->alarms_->writing = AlarmPatches{};
   }
-  // A preview later on would surprise
-  this->preview_pending_ = false;
+  // A test tone later on would surprise
+  this->test_volume_pending_ = false;
 
   if (!retry || pairing || !this->token_valid_)
     return;

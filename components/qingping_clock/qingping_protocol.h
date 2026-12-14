@@ -37,10 +37,11 @@ static constexpr std::array<uint8_t, 2> FIRMWARE_REQUEST = {0x01, 0x0D};
 /// Size of a buffer which holds any firmware version, terminator included
 static constexpr size_t FIRMWARE_VERSION_SIZE = 32;
 
-/// Written to the config characteristic (0x000B) to play the ringtone at a volume: 02 04 <volume>
-static constexpr uint8_t CMD_PREVIEW_RINGTONE = 0x04;
-using PreviewFrame = std::array<uint8_t, 3>;
-PreviewFrame build_ringtone_preview_frame(uint8_t volume);
+/// Written to the config characteristic (0x000B) to play the test tone (a short scale, not the ringtone) at a
+/// volume: 02 04 <volume>
+static constexpr uint8_t CMD_TEST_TONE = 0x04;
+using TestToneFrame = std::array<uint8_t, 3>;
+TestToneFrame build_test_tone_frame(uint8_t volume);
 
 /// Written to the config characteristic (0x000B) to request the settings, answered on 0x000C with 13 02 ...
 static constexpr std::array<uint8_t, 2> CONFIG_REQUEST = {0x01, 0x02};

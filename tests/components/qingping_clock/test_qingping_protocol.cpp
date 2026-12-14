@@ -255,8 +255,8 @@ TEST(QingpingClockSound, NamesTheRingtone) {
   EXPECT_STREQ(name, "12345678");
 }
 
-TEST(QingpingClockSound, BuildsTheRingtonePreviewFrame) {
-  EXPECT_EQ(build_ringtone_preview_frame(3), (PreviewFrame{0x02, 0x04, 0x03}));
+TEST(QingpingClockSound, BuildsTheTestToneFrame) {
+  EXPECT_EQ(build_test_tone_frame(3), (TestToneFrame{0x02, 0x04, 0x03}));
 }
 
 // Captured: the first and the last of the 6 packets answering 01 06, alarm 0 set to Sunday 20:09 and off

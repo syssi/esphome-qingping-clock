@@ -31,7 +31,7 @@ enum class ClockState : uint8_t {
   READING_ALARMS,    // 01 06 sent, waiting for the packets of all alarm slots
   WRITING_ALARMS,    // 07 05 <slot> <entry> sent for a changed slot
   VERIFYING_ALARMS,  // 01 06 sent again, the alarms must hold the written changes
-  PREVIEWING,        // 02 04 <volume> sent, the ringtone plays
+  TESTING_VOLUME,    // 02 04 <volume> sent, the test tone plays
   WAITING_SENSORS,   // waiting for the first live sensor data before disconnecting
 };
 
@@ -47,13 +47,13 @@ struct AlarmState {
 
 /// The steps of a sync after the authentication, in this order. A step not needed is skipped.
 enum class SyncStep : uint8_t {
-  BATTERY,   // battery level, if the sensor is configured
-  FIRMWARE,  // firmware version, once per boot if the text sensor is configured
-  TIME,      // time, unless set_time is false
-  SETTINGS,  // read the settings, write the changes and the UTC offset, verify
-  ALARMS,    // read the alarms, write the changes, verify; if an alarm entity is configured
-  PREVIEW,   // play the ringtone, if requested
-  SENSORS,   // wait for the live sensor data, if a sensor is configured and none arrived yet
+  BATTERY,      // battery level, if the sensor is configured
+  FIRMWARE,     // firmware version, once per boot if the text sensor is configured
+  TIME,         // time, unless set_time is false
+  SETTINGS,     // read the settings, write the changes and the UTC offset, verify
+  ALARMS,       // read the alarms, write the changes, verify; if an alarm entity is configured
+  TEST_VOLUME,  // play the test tone, if requested
+  SENSORS,      // wait for the live sensor data, if a sensor is configured and none arrived yet
   DONE,
 };
 
@@ -97,8 +97,9 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   void pair();
   bool is_busy() const { return this->state_ != ClockState::IDLE; }
 
-  /// Plays the ringtone of the settings at their volume, after the pending changes were written
-  void preview_ringtone();
+  /// Plays the test tone of the clock (a short scale, not the ringtone) at the volume of the settings, after the
+  /// pending changes were written
+  void test_volume();
 
   /// Changes bits of the settings: written with the next sync, which starts right away
   void set_config_bits(size_t index, uint8_t bits, uint8_t value);
@@ -188,7 +189,7 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   ConfigPatch pending_patch_;
   /// Changes were made within the last CHANGE_DELAY_MS
   bool changes_settling_{false};
-  bool preview_pending_{false};
+  bool test_volume_pending_{false};
   uint8_t volume_{0};
   /// Changes of the running sync: taken from pending_patch_ when the settings were read, given back if the write
   /// fails

@@ -10,17 +10,17 @@ DEPENDENCIES = ["qingping_clock"]
 CODEOWNERS = ["@syssi"]
 
 CONF_PAIR = "pair"
-CONF_PREVIEW_RINGTONE = "preview_ringtone"
+CONF_TEST_VOLUME = "test_volume"
 
 ICON_SYNC = "mdi:clock-edit-outline"
 ICON_PAIR = "mdi:bluetooth-connect"
-ICON_PREVIEW_RINGTONE = "mdi:play-circle-outline"
+ICON_TEST_VOLUME = "mdi:volume-high"
 
 # The method of the hub each button calls
 BUTTONS = {
     CONF_SYNC: "sync()",
     CONF_PAIR: "pair()",
-    CONF_PREVIEW_RINGTONE: "preview_ringtone()",
+    CONF_TEST_VOLUME: "test_volume()",
 }
 
 CONFIG_SCHEMA = QINGPING_CLOCK_COMPONENT_SCHEMA.extend(
@@ -33,9 +33,9 @@ CONFIG_SCHEMA = QINGPING_CLOCK_COMPONENT_SCHEMA.extend(
             icon=ICON_PAIR,
             entity_category=ENTITY_CATEGORY_CONFIG,
         ),
-        cv.Optional(CONF_PREVIEW_RINGTONE): button.button_schema(
+        cv.Optional(CONF_TEST_VOLUME): button.button_schema(
             button.ApplyButton,
-            icon=ICON_PREVIEW_RINGTONE,
+            icon=ICON_TEST_VOLUME,
             entity_category=ENTITY_CATEGORY_CONFIG,
         ),
     }
