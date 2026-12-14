@@ -14,6 +14,7 @@ from .. import (
     CONFIG,
     CONFIG_FLAGS,
     CONFIG_PUBLISHER,
+    ICON_ALARM,
     QINGPING_CLOCK_COMPONENT_SCHEMA,
     alarm_slots_schema,
     enable_alarms,
@@ -32,7 +33,6 @@ CONF_SNOOZE = "snooze"
 
 ICON_NIGHT_MODE = "mdi:weather-night"
 ICON_ALARMS = "mdi:alarm-multiple"
-ICON_ALARM = "mdi:alarm"
 ICON_SNOOZE = "mdi:alarm-snooze"
 ICON_DAY = "mdi:calendar-week"
 
