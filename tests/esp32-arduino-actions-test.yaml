@@ -8,7 +8,7 @@ esphome:
   name: ${name}
   friendly_name: ${friendly_name}
   comment: ${device_description}
-  min_version: 2026.11.0
+  min_version: 2026.12.0
 
 esp32:
   board: esp32dev
