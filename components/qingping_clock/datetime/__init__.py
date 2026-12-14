@@ -17,6 +17,7 @@ from .. import (
     CONF_SLOT,
     CONFIG,
     CONFIG_PUBLISHER,
+    ICON_ALARM,
     QINGPING_CLOCK_COMPONENT_SCHEMA,
     alarm_slots_schema,
     enable_alarms,
@@ -35,7 +36,6 @@ QingpingClockAlarmTime = qingping_clock_ns.class_(
     "QingpingClockAlarmTime", datetime.TimeEntity
 )
 
-ICON_ALARM = "mdi:alarm"
 
 # Byte of the hour, the minute follows
 TIMES = {

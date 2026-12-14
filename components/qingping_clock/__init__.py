@@ -24,6 +24,8 @@ CONF_MAX_RETRIES = "max_retries"
 
 CONF_ALARM_SLOTS = "alarm_slots"
 
+ICON_ALARM = "mdi:alarm"
+
 TOKEN_SIZE = 16
 # Like repeat_count of the LVGL animimg widget
 RETRIES_FOREVER = ("forever", "infinite")
