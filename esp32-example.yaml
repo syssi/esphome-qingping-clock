@@ -83,8 +83,8 @@ button:
       name: "sync time"
     pair:
       name: "pair"
-    preview_ringtone:
-      name: "preview ringtone"
+    test_volume:
+      name: "test volume"
 
 text_sensor:
   - platform: qingping_clock

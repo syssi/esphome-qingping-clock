@@ -25,7 +25,7 @@ source and is corrected every day.
 * Display settings: 12/24 hour format, temperature unit (°C/°F) and language (English/Chinese)
 * Brightness at day and at night, duration of the backlight
 * Night mode: on/off, start and end of the night brightness
-* Sound: volume, alarm duration, the name of the ringtone and a button to play it
+* Sound: volume, alarm duration, the name of the ringtone and a button which plays a test tone at the volume
 * Temperature and humidity, received while the clock is connected (with every sync)
 * Battery level, read from the battery service with every sync (only if configured)
 * Alarms: a switch for all alarms and, per alarm slot (0-15), on/off, time, snooze and the days of the week
@@ -122,8 +122,8 @@ button:
       name: "sync time"
     pair:
       name: "pair"
-    preview_ringtone:
-      name: "preview ringtone"
+    test_volume:
+      name: "test volume"
 
 text_sensor:
   - platform: qingping_clock

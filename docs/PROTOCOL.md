@@ -133,7 +133,7 @@ Captured example:
 | Byte | Example | Meaning |
 |---|---|---|
 | 0-1 | `13 02` | Header (read) |
-| 2 | `01` | ✔ Volume (1-5) of the alarm and of the ringtone preview |
+| 2 | `01` | ✔ Volume (1-5) of the alarm and of the test tone |
 | 3-4 | `58 02` | ✔ Alarm duration in seconds, u16 little endian (1-5999, `58 02`: 600 s). An alarm with 15 s stopped ringing after about 15 s |
 | 5 | `01` | Flags. ✔ Bit 0: language of the weekday (0: Chinese, e.g. 星期日, 1: English, e.g. `SUN`). ✔ Bit 1: 12 hour format when set (18:20 is shown as `06:20`, without AM/PM). ✔ Bit 2: °F when set. ✔ Bit 4: all alarms off when set (the alarm icon disappears) |
 | 6 | `0a` | ✔ **UTC offset magnitude in 6 minute steps** (`0a`: 60 min, `14`: 120 min) |
@@ -179,14 +179,15 @@ The first byte counts the bytes which follow it. Captured answer of the test dev
 
 Works only after the authentication.
 
-### Play the ringtone `02 04` ✔
+### Play the test tone `02 04` ✔
 
 ```
 → 0x000B:  02 04 <volume 1-5>
 ```
 
-Plays the stored ringtone at the volume given, for a few seconds, and is acknowledged on `0x000C` with
-`04 ff 04 00 00`. There is no command to stop it. ◐ clOwOck sends `01 04` (without volume) to older firmware.
+Plays a short scale at the volume given, to test the volume. It is not the ringtone of the alarm. Acknowledged on
+`0x000C` with `04 ff 04 00 00`. There is no command to stop it. ◐ clOwOck sends `01 04` (without volume) to older
+firmware.
 
 ### Read the alarms `01 06` ✔
 
