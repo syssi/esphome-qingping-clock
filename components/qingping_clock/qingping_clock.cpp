@@ -41,7 +41,6 @@ static constexpr uint32_t RETRY_DELAY_MS = 5 * 60 * 1000;
 static constexpr uint32_t SCHEDULE_INTERVAL_MS = 10000;
 /// Changes of the settings are collected for this time and written at once (e.g. a time typed digit by digit)
 static constexpr uint32_t CHANGE_DELAY_MS = 2000;
-/// How often the token is logged if enabled
 static constexpr uint32_t LOG_TOKEN_INTERVAL_MS = 30000;
 
 // Scheduler ids
