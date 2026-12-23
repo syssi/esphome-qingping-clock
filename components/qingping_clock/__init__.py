@@ -175,7 +175,6 @@ CONFIG_SCHEMA = cv.All(
             cv.GenerateID(CONF_TIME_ID): cv.use_id(time.RealTimeClock),
             # Without a token the pair button generates one and keeps it in flash
             cv.Optional(CONF_TOKEN): cv.sensitive(validate_token),
-            # The token is a secret, so it is logged on request only
             cv.Optional(CONF_LOG_TOKEN, default=False): cv.boolean,
             cv.Optional(
                 CONF_TIMEOUT, default="120s"
