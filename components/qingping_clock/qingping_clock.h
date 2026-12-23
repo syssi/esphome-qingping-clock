@@ -73,7 +73,6 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
                            esp_ble_gattc_cb_param_t *param) override;
 
   void set_time(time::RealTimeClock *time) { this->time_ = time; }
-  /// Logs the token periodically, to copy a generated one
   void set_log_token(bool log_token) { this->log_token_ = log_token; }
   void set_token(const Token &token) {
     this->token_ = token;
