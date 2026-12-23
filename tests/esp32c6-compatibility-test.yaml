@@ -52,6 +52,7 @@ qingping_clock:
     id: clock0
     time_id: sntp_time
     token: "00112233445566778899aabbccddeeff"
+    log_token: true
     update_interval: 24h
     timeout: 120s
     set_time: true

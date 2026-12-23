@@ -19,6 +19,7 @@ MULTI_CONF = True
 
 CONF_QINGPING_CLOCK_ID = "qingping_clock_id"
 CONF_TOKEN = "token"
+CONF_LOG_TOKEN = "log_token"
 CONF_SET_TIME = "set_time"
 CONF_MAX_RETRIES = "max_retries"
 
@@ -173,7 +174,9 @@ CONFIG_SCHEMA = cv.All(
             cv.Required(CONF_ID): cv.declare_id(QingpingClock),
             cv.GenerateID(CONF_TIME_ID): cv.use_id(time.RealTimeClock),
             # Without a token the pair button generates one and keeps it in flash
-            cv.Optional(CONF_TOKEN): validate_token,
+            cv.Optional(CONF_TOKEN): cv.sensitive(validate_token),
+            # The token is a secret, so it is logged on request only
+            cv.Optional(CONF_LOG_TOKEN, default=False): cv.boolean,
             cv.Optional(
                 CONF_TIMEOUT, default="120s"
             ): cv.positive_time_period_milliseconds,
@@ -200,6 +203,8 @@ async def to_code(config: ConfigType) -> None:
     if CONF_TOKEN in config:
         token = bytes.fromhex(config[CONF_TOKEN])
         cg.add(var.set_token(cg.ArrayInitializer(*token)))
+    if config[CONF_LOG_TOKEN]:
+        cg.add(var.set_log_token(True))
 
 
 QINGPING_CLOCK_ACTION_SCHEMA = automation.maybe_simple_id(

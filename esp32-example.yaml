@@ -72,6 +72,9 @@ qingping_clock:
     # Optional: the token of an already paired clock (32 hex characters). Without it the pair button generates
     # a token and keeps it in flash.
     # token: !secret clock0_token
+    # Logs the token every 30 seconds. Required to upload a ringtone with tools/ringtone.py if the token was generated
+    # by the pair button. It is a secret: remove the option once you have copied the token.
+    # log_token: true
 
 button:
   - platform: qingping_clock
