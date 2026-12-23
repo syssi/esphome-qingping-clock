@@ -26,6 +26,8 @@ AuthFrame build_auth_frame(uint8_t cmd, const Token &token) {
   return frame;
 }
 
+bool is_auth_frame(const uint8_t *data, size_t len) { return len == AUTH_FRAME_SIZE && data[0] == AUTH_PREFIX; }
+
 TimeFrame build_time_frame(uint32_t utc_timestamp) {
   return {TIME_PREFIX,
           CMD_SET_TIME,

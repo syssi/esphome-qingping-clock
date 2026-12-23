@@ -26,6 +26,16 @@ TEST(QingpingClockAuth, BuildsTheAuthConfirmFrame) {
   EXPECT_EQ(frame[17], 0xbd);
 }
 
+TEST(QingpingClockAuth, RecognizesTheFramesWithTheToken) {
+  for (const uint8_t cmd : {CMD_AUTH_INIT, CMD_AUTH_CONFIRM}) {
+    const auto frame = build_auth_frame(cmd, TOKEN);
+    EXPECT_TRUE(is_auth_frame(frame.data(), frame.size()));
+  }
+  const auto time = build_time_frame(1797159600);
+  EXPECT_FALSE(is_auth_frame(time.data(), time.size()));
+  EXPECT_FALSE(is_auth_frame(CONFIG_UTC_PLUS_1.data(), CONFIG_UTC_PLUS_1.size()));
+}
+
 TEST(QingpingClockTime, EncodesTheTimestampLittleEndian) {
   // 2026-12-13 11:00:00 UTC, displayed as 12:00 with a UTC offset of +60 minutes
   EXPECT_EQ(build_time_frame(1797159600), (TimeFrame{0x05, 0x09, 0xb0, 0x7a, 0x1e, 0x6b}));

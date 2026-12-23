@@ -123,6 +123,8 @@ void set_timezone(ConfigPatch *patch, int32_t offset_minutes);
 
 /// 11 <cmd> <token>, cmd is CMD_AUTH_INIT or CMD_AUTH_CONFIRM
 AuthFrame build_auth_frame(uint8_t cmd, const Token &token);
+/// A frame which contains the token, it must not be logged
+bool is_auth_frame(const uint8_t *data, size_t len);
 
 /// 05 09 <UTC timestamp, little endian>. The clock adds the timezone of its settings for the display.
 TimeFrame build_time_frame(uint32_t utc_timestamp);

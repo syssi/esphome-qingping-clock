@@ -73,6 +73,7 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
                            esp_ble_gattc_cb_param_t *param) override;
 
   void set_time(time::RealTimeClock *time) { this->time_ = time; }
+  void set_log_token(bool log_token) { this->log_token_ = log_token; }
   void set_token(const Token &token) {
     this->token_ = token;
     this->token_from_yaml_ = true;
@@ -164,6 +165,7 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   void fail_(const char *message, bool retry = true);
   void stop_client_();
   void publish_status_(const char *status);
+  void log_token_value_();
 
   time::RealTimeClock *time_{nullptr};
   ESPPreferenceObject pref_;
@@ -176,6 +178,7 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   Token token_{};
   bool token_from_yaml_{false};
   bool token_valid_{false};
+  bool log_token_{false};
   bool pairing_{false};
   bool sync_pending_{false};
   bool firmware_version_read_{false};

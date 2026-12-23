@@ -41,6 +41,7 @@ static constexpr uint32_t RETRY_DELAY_MS = 5 * 60 * 1000;
 static constexpr uint32_t SCHEDULE_INTERVAL_MS = 10000;
 /// Changes of the settings are collected for this time and written at once (e.g. a time typed digit by digit)
 static constexpr uint32_t CHANGE_DELAY_MS = 2000;
+static constexpr uint32_t LOG_TOKEN_INTERVAL_MS = 30000;
 
 // Scheduler ids
 static constexpr uint32_t DEADLINE_ID = 0;
@@ -49,6 +50,7 @@ static constexpr uint32_t PAIRING_RETRY_ID = 2;
 static constexpr uint32_t RETRY_ID = 3;
 static constexpr uint32_t SCHEDULE_ID = 4;
 static constexpr uint32_t CHANGE_ID = 5;
+static constexpr uint32_t LOG_TOKEN_ID = 6;
 
 static int32_t current_offset_minutes() { return ESPTime::timezone_offset() / 60; }
 
@@ -71,6 +73,8 @@ void QingpingClock::setup() {
   this->sync_pending_ = this->token_valid_;
   this->publish_status_(this->token_valid_ ? "Waiting for the time" : "Not paired");
   this->set_interval(SCHEDULE_ID, SCHEDULE_INTERVAL_MS, [this]() { this->check_schedule_(); });
+  if (this->log_token_)
+    this->set_interval(LOG_TOKEN_ID, LOG_TOKEN_INTERVAL_MS, [this]() { this->log_token_value_(); });
 }
 
 void QingpingClock::dump_config() {
@@ -788,7 +792,12 @@ void QingpingClock::write_(uint16_t handle, const uint8_t *data, uint16_t len) {
   }
   memcpy(buf, data, len);
   char hex_buf[format_hex_pretty_size(CONFIG_SIZE)];
-  ESP_LOGV(TAG, "Writing to handle 0x%04X: %s", handle, format_hex_pretty_to(hex_buf, buf, len, '.'));
+  if (is_auth_frame(buf, len)) {
+    // The token is a secret, verbose logs are shared in bug reports
+    ESP_LOGV(TAG, "Writing to handle 0x%04X: %s.<token>", handle, format_hex_pretty_to(hex_buf, buf, 2, '.'));
+  } else {
+    ESP_LOGV(TAG, "Writing to handle 0x%04X: %s", handle, format_hex_pretty_to(hex_buf, buf, len, '.'));
+  }
   auto status = esp_ble_gattc_write_char(this->parent()->get_gattc_if(), this->parent()->get_conn_id(), handle, len,
                                          buf, ESP_GATT_WRITE_TYPE_RSP, ESP_GATT_AUTH_REQ_NONE);
   if (status != ESP_OK) {
@@ -896,6 +905,16 @@ void QingpingClock::stop_client_() {
 }
 
 void QingpingClock::publish_status_(const char *status) { PUBLISH_STATE(this->status_text_sensor_, status); }
+
+void QingpingClock::log_token_value_() {
+  if (!this->token_valid_) {
+    ESP_LOGW(TAG, "%s: No token yet, pair the clock first", this->parent()->address_str());
+    return;
+  }
+  char token[format_hex_size(TOKEN_SIZE)];
+  ESP_LOGW(TAG, "%s: Token %s (secret, remove log_token once you have copied it)", this->parent()->address_str(),
+           format_hex_to(token, this->token_.data(), TOKEN_SIZE));
+}
 
 }  // namespace esphome::qingping_clock
 
