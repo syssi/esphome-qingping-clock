@@ -792,7 +792,7 @@ void QingpingClock::write_(uint16_t handle, const uint8_t *data, uint16_t len) {
   }
   memcpy(buf, data, len);
   char hex_buf[format_hex_pretty_size(CONFIG_SIZE)];
-  if (handle == this->handle_command_ && len == AUTH_FRAME_SIZE) {
+  if (is_auth_frame(buf, len)) {
     // The token is a secret, verbose logs are shared in bug reports
     ESP_LOGV(TAG, "Writing to handle 0x%04X: %s.<token>", handle, format_hex_pretty_to(hex_buf, buf, 2, '.'));
   } else {
