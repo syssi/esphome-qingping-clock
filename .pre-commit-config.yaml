@@ -36,9 +36,10 @@ repos:
     rev: v4.1.4
     hooks:
       - id: pylint
-        args: [--persistent=n, components]
+        args: [--persistent=n, --recursive=y, components, tools]
         pass_filenames: false
-        additional_dependencies: ["esphome>=2026.12.0b1"]
+        # bleak: see tools/requirements.txt
+        additional_dependencies: ["esphome>=2026.12.0b1", "bleak>=2.1.1"]
   - repo: local
     hooks:
       - id: pytest

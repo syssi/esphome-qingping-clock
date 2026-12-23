@@ -47,8 +47,8 @@ Characteristics of the Qingping service. A 16 bit UUID stands for `0000XXXX-0000
 | `0x000C` | 0x44 | notify | Settings, acknowledgement of a settings write |
 | `0x0100` | 0x48 | notify | ✔ live sensor data |
 | `0x000D` | 0x4C | read | unknown, reads `03 00 00 00` before and after the authentication |
-| `0x0021` | 0x4F | write | ◐ audio upload (ringtones) |
-| `0x0022` | 0x52 | notify | ◐ audio upload |
+| `0x0021` | 0x4F | write | ◐ audio, unused: the upload works via `0x000B` |
+| `0x0022` | 0x52 | notify | ◐ audio, unused: see `0x0021` |
 
 All writes are done with response (`ESP_GATT_WRITE_TYPE_RSP`). ✔ The negotiated MTU was 141.
 
@@ -164,6 +164,25 @@ when the first version of this component wrote `ff` to these bytes. ✔ **The UT
 
 Offsets which are not a multiple of 6 minutes (e.g. +05:45) cannot be represented: byte 6 counts 6 minute steps.
 
+### Upload a ringtone `08 10`, `81 08` ✔
+
+The audio is 8 bit unsigned PCM, 8000 Hz, mono, at most 96 KiB (12.3 s). It is followed by one
+`00` (end marker) and padded with `ff` to a multiple of 512 bytes, both count for the size. The clock stores a single ringtone, the upload replaces it.
+
+```
+→ 0x000B:  08 10 <size, u24 little endian> <signature, 4 bytes>
+← 0x000C:  04 ff 10 00 <status>      ◐ 09: slow link, the upload is started nevertheless
+→ 0x000B:  81 08 <128 bytes>         4 times
+← 0x000C:  04 ff 08 00 <status>      after every 4th packet (512 bytes)
+```
+
+Afterwards the ringtone is selected by writing its signature to the settings (bytes 16-19, `13 01`). The packets
+require an MTU of at least 133. There is no known command to read the audio back.
+✔ The new audio is played as well if it is uploaded with the signature which is already selected.
+
+The ringtones of the apps are listed at <https://qingplus.cleargrass.com/raw/rings>: signature, name and the links of
+the audio as WAV and as PCM in the format of the clock. `tools/ringtone.py` implements the upload.
+
 ### Firmware version `01 0d` ✔
 
 ```
@@ -203,7 +222,7 @@ firmware.
 |---|---|
 | 0 | ✔ 1: on, 0: off, `ff`: empty slot |
 | 1-2 | ✔ Hour and minute (`ff ff`: empty slot) |
-| 3 | ✔ Days: bit 0 Monday ... bit 6 Sunday (`40`: Sunday verified). ◐ 0: once |
+| 3 | ✔ Days: bit 0 Monday ... bit 6 Sunday (`40`: Sunday verified). ✔ 0: once, the clock turns the alarm off after it rang |
 | 4 | ◐ Snooze: 1 on |
 
 Captured with all slots empty: `11 06 00 ff ff ...`, with alarm 0 at Sunday 20:09 and off:
@@ -217,7 +236,7 @@ Captured with all slots empty: `11 06 00 ff ff ...`, with alarm 0 at Sunday 20:0
 ```
 
 ✔ `07 05 00 01 14 09 40 00` (slot 0, on, 20:09, Sunday) rang on Sunday 20:09 and showed the alarm icon.
-◐ Delete: `07 05 <slot> ff ff ff ff ff`. The alarm icon disappears when all alarms are turned off with bit 4 of the
+✔ Delete: `07 05 <slot> ff ff ff ff ff`. The alarm icon disappears when all alarms are turned off with bit 4 of the
 flags (byte 5 of the settings) ✔.
 
 ### Live sensor data `0x0100` ✔
