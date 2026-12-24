@@ -160,7 +160,7 @@ Captured example:
 | 7 | `0a` | ✔ Backlight duration in seconds after a tap (3, 10 and 30 s verified). Other projects allow 1-30 or 0-60 |
 | 8 | `1a` | Brightness of the backlight in 10 % steps. ✔ High nibble: day ÷ 10 (0: the backlight stays off). ✔ Low nibble: night ÷ 10, used within the night window (bytes 9-12) |
 | 9-10 | `00 00` | ✔ Start of the night window (hour, minute), inclusive |
-| 11-12 | `00 01` | ✔ End of the night window (hour, minute). ✔ A window of one minute (`00:00`-`00:01`) is how the apps turn the night mode off; the night brightness applies within the window only. ◐ The same start and end means the whole day |
+| 11-12 | `00 01` | ✔ End of the night window (hour, minute). ✔ A window of one minute (`00:00`-`00:01`) is how the apps turn the night mode off; the night brightness applies within the window only. ✔ The same start and end means the whole day (`00:00`-`00:00` and `06:00`-`06:00` tested at noon, firmware `1.0.1_0067`) |
 | 13 | `01` | ✔ **Sign of the UTC offset** (1: plus, 0: minus) |
 | 14 | `00` | ◐ Night mode flag, the sources disagree on its meaning (ov1d1u: 1 = on, clOwOck: 1 = off). `00` on the test clock with the night mode off; the firmware applies the window regardless, so this component keeps the byte unchanged |
 | 15 | `ff` | reserved |
