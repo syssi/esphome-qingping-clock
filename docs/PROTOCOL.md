@@ -4,8 +4,8 @@ Verified on a CGD1 of the Mi Home flavor (`cgllc.clock.dove`) with an ESP32 runn
 December 2026.
 
 Most of this was verified on firmware `1.0.1_0130`. A second CGD1 on the older firmware `1.0.1_0067` behaves
-differently in two places, noted at the commands below: it stores a token without the pairing mode and answers the
-settings read before the authentication. The firmware version is read with `01 0d` (see below).
+differently in two places, noted at the commands below: it stores a token without the pairing mode and accepts reads
+and writes of the settings and alarms before the authentication. The firmware version is read with `01 0d` (see below).
 
 Markers:
 - ✔ **verified:** tested on the device.
@@ -70,18 +70,24 @@ Byte 3 (`00`) is a fixed separator, the status is byte 4.
 |---|---|---|
 | `00` | OK | ✔ |
 | `01` | Token mismatch (`11 02`) | ✔ |
-| `02` | Invalid state | ◐ |
-| `04` | Parameter error | ◐ |
-| `05` | Token length is not 16 bytes (`11 01`) | ◐ |
+| `02` | Unknown command (`01 7f`, on both characteristics) | ✔ `1.0.1_0067` |
+| `04` | Parameter error. Could not be provoked | ◐ |
+| `05` | Wrong length: token of 15 or 17 bytes (`11 01`), alarm without the entry (`02 05 00`) | ✔ `1.0.1_0067` |
 | `06` | Pairing mode required (`11 01`) | ✔ |
+| `07` | Not allowed in this state: audio block without a started upload (`81 08`), `01 0d` before the authentication | ✔ `1.0.1_0067` |
 | `07` | Flash write error | ◐ |
 | `08` | No token stored (`11 02`) | ✔ |
+| `08` | Alarm slot out of range (`07 05 10 ...`) | ✔ `1.0.1_0067` |
 | `09` | Busy (audio only) | ◐ |
+| `ff` | `01 09` without a timestamp | ✔ `1.0.1_0067` |
 
 ## Commands
 
 The first byte of every command and answer is the number of bytes which follow it: `11 01 <16 bytes>` (17),
 `05 09 <4 bytes>` (5), `13 01 <18 bytes>` (19), `01 02` (1), `02 04 <volume>` (2).
+
+✔ A frame whose first byte does not match its length is dropped without an acknowledgement (firmware `1.0.1_0067`,
+e.g. `13 01` or `07 05 00` without the remaining bytes).
 
 ### Pairing: store the token `11 01` ✔
 
@@ -100,7 +106,10 @@ The first byte of every command and answer is the number of bytes which follow i
   which pairs should still enter the pairing mode and retry on `06`, which works on both.
 - A clock which was only paired with Mi Home had no token stored (`08` on `11 02`).
 - ✔ `11 02` with the same token follows immediately, on the same connection.
-- ◐ Whether `11 01` replaces an existing token is unknown.
+- ✔ `11 01` replaces an existing token (firmware `1.0.1_0067`): afterwards the previous token is answered with `01`.
+- ✔ **`11 01` resets some settings** (firmware `1.0.1_0067`), even if the token is the one already stored: the language
+  to Chinese (byte 5: `01` → `00`) and the UTC offset to +08:00 (byte 6: `50`). Bytes 14-15 read `ff ff` afterwards,
+  the other settings were kept. Write the settings again after the pairing.
 
 ### Authentication `11 02` ✔
 
@@ -113,9 +122,9 @@ Required on every connection before any other command. Without a valid authentic
 writes on GATT level (`ESP_GATTC_WRITE_CHAR_EVT`) but **silently drops the commands**: `01 02` is not answered and
 `05 09` does not change the time. ✔ (firmware `1.0.1_0130`)
 
-✔ The older firmware `1.0.1_0067` is more lax: it answers the settings read `01 02` even before the authentication
-(and stores a token without the pairing mode, see above). Authentication is still required for the writes that
-change the clock, so this component always authenticates first; the older firmware only skips some of the checks.
+✔ The older firmware `1.0.1_0067` is more lax: before the authentication it already reads and **writes** the settings
+(`01 02`, `13 01`) and the alarms (`01 06`, `07 05`); the writes were confirmed by reading them back. The firmware
+version `01 0d` is refused with `07`. This component always authenticates first, which works on both.
 
 ### Set time and date `05 09` ✔
 
@@ -230,8 +239,8 @@ brightness slider.
 ```
 
 Plays a short scale at the volume given, to test the volume. It is not the ringtone of the alarm. Acknowledged on
-`0x000C` with `04 ff 04 00 00`. There is no command to stop it. ◐ clOwOck sends `01 04` (without volume) to older
-firmware.
+`0x000C` with `04 ff 04 00 00`. There is no command to stop it. clOwOck sends `01 04` (without volume) to older
+firmware, ✔ `1.0.1_0067` acknowledges both variants with `00`.
 
 ### Read the alarms `01 06` ✔
 
