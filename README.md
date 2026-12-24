@@ -245,8 +245,9 @@ clock confirmed it.
 
 The `brightness_preview` select sets the display brightness live (10 % to 100 %) without changing the stored
 `brightness_day` / `brightness_night` settings, like the preview sliders of the apps. It connects to the clock,
-sets the brightness and disconnects, so the display changes within a few seconds (not instantly). The clock keeps
-the previewed brightness until it next dims or brightens by its own schedule.
+sets the brightness and disconnects, so the display changes within a few seconds (not instantly). The preview is
+transient: the clock reverts to the stored brightness as soon as it is applied again, e.g. when the backlight is
+woken by a tap or on the clock's own day/night schedule.
 
 The `ble_client` of the clock must be configured with `auto_connect: false` (its default is `true`): the
 component connects for a sync only and disconnects afterwards, which spares the battery of the clock and the BLE
