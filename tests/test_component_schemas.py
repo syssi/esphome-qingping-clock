@@ -50,6 +50,24 @@ class TestConstants:
             assert 2 <= index < 20
             assert first_value + len(options) <= 256
 
+    def test_brightness_preview_options(self):
+        options = qingping_clock_select.BRIGHTNESS_PREVIEW_OPTIONS
+        # 10 entries, 10 % to 100 %; option i sends 02 03 <i + 1>, so 100 % maps to level 10 (the firmware maximum)
+        assert options == [
+            "10%",
+            "20%",
+            "30%",
+            "40%",
+            "50%",
+            "60%",
+            "70%",
+            "80%",
+            "90%",
+            "100%",
+        ]
+        assert len(options) == 10
+        assert qingping_clock_select.CONF_BRIGHTNESS_PREVIEW == "brightness_preview"
+
     def test_flag_selects_have_two_options(self):
         flags = [flag for flag, _, _ in qingping_clock_select.FLAG_SELECTS.values()]
         assert len(set(flags)) == len(flags)

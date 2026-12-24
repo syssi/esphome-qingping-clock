@@ -18,21 +18,22 @@ namespace esphome::qingping_clock {
 
 enum class ClockState : uint8_t {
   IDLE,
-  CONNECTING,        // waiting for the BLE client to connect and discover the services
-  ENABLING_NOTIFY,   // enabling the notifications of the acknowledgement and settings characteristics
-  PAIRING,           // 11 01 <token> sent, repeated until the clock is in pairing mode
-  AUTHENTICATING,    // 11 02 <token> sent
-  READING_BATTERY,   // battery level (0x2A19) requested
-  READING_FIRMWARE,  // 01 0d sent, waiting for the firmware version
-  SETTING_TIME,      // 05 09 <timestamp> sent
-  READING_CONFIG,    // 01 02 sent, waiting for the settings
-  WRITING_CONFIG,    // 13 01 ... sent with the current UTC offset and the requested changes
-  VERIFYING_CONFIG,  // 01 02 sent again, the settings must hold the written changes
-  READING_ALARMS,    // 01 06 sent, waiting for the packets of all alarm slots
-  WRITING_ALARMS,    // 07 05 <slot> <entry> sent for a changed slot
-  VERIFYING_ALARMS,  // 01 06 sent again, the alarms must hold the written changes
-  TESTING_VOLUME,    // 02 04 <volume> sent, the test tone plays
-  WAITING_SENSORS,   // waiting for the first live sensor data before disconnecting
+  CONNECTING,             // waiting for the BLE client to connect and discover the services
+  ENABLING_NOTIFY,        // enabling the notifications of the acknowledgement and settings characteristics
+  PAIRING,                // 11 01 <token> sent, repeated until the clock is in pairing mode
+  AUTHENTICATING,         // 11 02 <token> sent
+  READING_BATTERY,        // battery level (0x2A19) requested
+  READING_FIRMWARE,       // 01 0d sent, waiting for the firmware version
+  SETTING_TIME,           // 05 09 <timestamp> sent
+  READING_CONFIG,         // 01 02 sent, waiting for the settings
+  WRITING_CONFIG,         // 13 01 ... sent with the current UTC offset and the requested changes
+  VERIFYING_CONFIG,       // 01 02 sent again, the settings must hold the written changes
+  READING_ALARMS,         // 01 06 sent, waiting for the packets of all alarm slots
+  WRITING_ALARMS,         // 07 05 <slot> <entry> sent for a changed slot
+  VERIFYING_ALARMS,       // 01 06 sent again, the alarms must hold the written changes
+  TESTING_VOLUME,         // 02 04 <volume> sent, the test tone plays
+  PREVIEWING_BRIGHTNESS,  // 02 03 <level> sent, the display brightness is set live
+  WAITING_SENSORS,        // waiting for the first live sensor data before disconnecting
 };
 
 /// The alarms of a clock (about 400 bytes), in static storage which code generation emits only if an alarm entity
@@ -47,13 +48,14 @@ struct AlarmState {
 
 /// The steps of a sync after the authentication, in this order. A step not needed is skipped.
 enum class SyncStep : uint8_t {
-  BATTERY,      // battery level, if the sensor is configured
-  FIRMWARE,     // firmware version, once per boot if the text sensor is configured
-  TIME,         // time, unless set_time is false
-  SETTINGS,     // read the settings, write the changes and the UTC offset, verify
-  ALARMS,       // read the alarms, write the changes, verify; if an alarm entity is configured
-  TEST_VOLUME,  // play the test tone, if requested
-  SENSORS,      // wait for the live sensor data, if a sensor is configured and none arrived yet
+  BATTERY,             // battery level, if the sensor is configured
+  FIRMWARE,            // firmware version, once per boot if the text sensor is configured
+  TIME,                // time, unless set_time is false
+  SETTINGS,            // read the settings, write the changes and the UTC offset, verify
+  ALARMS,              // read the alarms, write the changes, verify; if an alarm entity is configured
+  PREVIEW_BRIGHTNESS,  // set the display brightness live, if requested
+  TEST_VOLUME,         // play the test tone, if requested
+  SENSORS,             // wait for the live sensor data, if a sensor is configured and none arrived yet
   DONE,
 };
 
@@ -101,6 +103,10 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   /// Plays the test tone of the clock (a short scale, not the ringtone) at the volume of the settings, after the
   /// pending changes were written
   void test_volume();
+
+  /// Sets the display brightness live without changing the stored settings, after the pending changes were written.
+  /// The level is the brightness in 10 % steps (0-10). The clock keeps it until it dims by its own schedule.
+  void preview_brightness(uint8_t level);
 
   /// Changes bits of the settings: written with the next sync, which starts right away
   void set_config_bits(size_t index, uint8_t bits, uint8_t value);
@@ -194,6 +200,8 @@ class QingpingClock : public PollingComponent, public ble_client::BLEClientNode 
   bool changes_settling_{false};
   bool test_volume_pending_{false};
   uint8_t volume_{0};
+  bool preview_brightness_pending_{false};
+  uint8_t preview_brightness_value_{0};
   /// Changes of the running sync: taken from pending_patch_ when the settings were read, given back if the write
   /// fails
   ConfigPatch writing_changes_;

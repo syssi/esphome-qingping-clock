@@ -104,6 +104,8 @@ select:
       name: "language"
     volume:
       name: "volume"
+    brightness_preview:
+      name: "brightness preview"
 
 number:
   - platform: qingping_clock

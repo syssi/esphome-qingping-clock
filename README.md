@@ -23,7 +23,8 @@ source and is corrected every day.
 * Pairing with a button: no app and no sniffing needed
 * Firmware version of the clock
 * Display settings: 12/24 hour format, temperature unit (°C/°F) and language (English/Chinese)
-* Brightness at day and at night, duration of the backlight
+* Brightness at day and at night, duration of the backlight, and a live brightness preview (10 % to 100 %) which
+  sets the display without changing the stored settings
 * Night mode: on/off, start and end of the night brightness
 * Sound: volume, alarm duration, the name of the ringtone and a button which plays a test tone at the volume
 * Temperature and humidity, received while the clock is connected (with every sync)
@@ -157,6 +158,8 @@ select:
       name: "language"
     volume:
       name: "volume"
+    brightness_preview:
+      name: "brightness preview"
 
 number:
   - platform: qingping_clock
@@ -239,6 +242,11 @@ see [below](#install-a-ringtone).
 The settings are read from the clock with every sync. Changing a select or a number connects to the clock and
 writes the setting right away; all other settings of the clock are kept. The entity shows the new value once the
 clock confirmed it.
+
+The `brightness_preview` select sets the display brightness live (10 % to 100 %) without changing the stored
+`brightness_day` / `brightness_night` settings, like the preview sliders of the apps. It connects to the clock,
+sets the brightness and disconnects, so the display changes within a few seconds (not instantly). The clock keeps
+the previewed brightness until it next dims or brightens by its own schedule.
 
 The `ble_client` of the clock must be configured with `auto_connect: false` (its default is `true`): the
 component connects for a sync only and disconnects afterwards, which spares the battery of the clock and the BLE

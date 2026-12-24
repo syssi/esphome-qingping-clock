@@ -217,6 +217,18 @@ void QingpingClock::test_volume() {
   this->sync();
 }
 
+void QingpingClock::preview_brightness(uint8_t level) {
+  this->preview_brightness_value_ = level;
+  this->preview_brightness_pending_ = true;
+  if (this->is_busy() || this->changes_settling_) {
+    // Sent by the next sync, after the changes were written
+    if (!this->changes_settling_)
+      this->sync_pending_ = true;
+    return;
+  }
+  this->sync();
+}
+
 void QingpingClock::start_(bool pairing) {
   if (this->is_busy()) {
     ESP_LOGW(TAG, "Busy, request ignored");
@@ -364,6 +376,13 @@ void QingpingClock::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_
           this->cancel_timeout(STEP_ID);
           if (status != STATUS_OK) {
             ESP_LOGW(TAG, "Playing the test tone failed: %s", status_to_string(status).data());
+          }
+          this->next_step_();
+        } else if (parse_ack(data, len, &cmd, &status) && this->state_ == ClockState::PREVIEWING_BRIGHTNESS &&
+                   cmd == CMD_PREVIEW_BRIGHTNESS) {
+          this->cancel_timeout(STEP_ID);
+          if (status != STATUS_OK) {
+            ESP_LOGW(TAG, "Setting the display brightness failed: %s", status_to_string(status).data());
           }
           this->next_step_();
         } else if (parse_ack(data, len, &cmd, &status) && this->state_ == ClockState::WRITING_CONFIG) {
@@ -579,6 +598,18 @@ bool QingpingClock::start_step_(SyncStep step) {
       this->write_(this->handle_config_write_, ALARMS_REQUEST.data(), ALARMS_REQUEST.size());
       this->arm_step_timeout_("Reading the alarms timed out");
       return true;
+
+    case SyncStep::PREVIEW_BRIGHTNESS: {
+      if (!this->preview_brightness_pending_)
+        return false;
+      this->preview_brightness_pending_ = false;
+      ESP_LOGI(TAG, "Setting the display brightness to %u %%", this->preview_brightness_value_ * 10);
+      this->state_ = ClockState::PREVIEWING_BRIGHTNESS;
+      const auto frame = build_brightness_preview_frame(this->preview_brightness_value_);
+      this->write_(this->handle_config_write_, frame.data(), frame.size());
+      this->arm_optional_step_timeout_("No answer to the brightness preview");
+      return true;
+    }
 
     case SyncStep::TEST_VOLUME: {
       if (!this->test_volume_pending_)
@@ -875,8 +906,9 @@ void QingpingClock::fail_(const char *message, bool retry) {
       this->alarms_->pending[slot].merge_under(this->alarms_->writing[slot]);
     this->alarms_->writing = AlarmPatches{};
   }
-  // A test tone later on would surprise
+  // A test tone or brightness preview later on would surprise
   this->test_volume_pending_ = false;
+  this->preview_brightness_pending_ = false;
 
   if (!retry || pairing || !this->token_valid_)
     return;
