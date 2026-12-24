@@ -244,8 +244,8 @@ StatusText status_to_string(uint8_t status) {
     case STATUS_TOKEN_MISMATCH:
       name = "Token mismatch";
       break;
-    case STATUS_INVALID_STATE:
-      name = "Invalid state";
+    case STATUS_UNKNOWN_COMMAND:
+      name = "Unknown command";
       break;
     case STATUS_PARAMETER_ERROR:
       name = "Parameter error";
@@ -256,8 +256,8 @@ StatusText status_to_string(uint8_t status) {
     case STATUS_PAIRING_MODE_REQUIRED:
       name = "Pairing mode required";
       break;
-    case STATUS_FLASH_WRITE_ERROR:
-      name = "Flash write error";
+    case STATUS_INVALID_STATE:
+      name = "Invalid state";
       break;
     case STATUS_NOT_PAIRED:
       name = "Not paired";

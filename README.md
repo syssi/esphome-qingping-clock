@@ -13,7 +13,7 @@ source and is corrected every day.
 
 ## Supported devices
 
-* Qingping / ClearGrass Bluetooth Alarm Clock CGD1 (`cgllc.clock.dove`), Mi Home and Qingping+ flavor, tested with firmware `1.0.1_0130`
+* Qingping / ClearGrass Bluetooth Alarm Clock CGD1 (`cgllc.clock.dove`), Mi Home and Qingping+ flavor, tested with firmware `1.0.1_0130` and `1.0.1_0067`
 
 ## Features
 
@@ -86,6 +86,9 @@ The clock accepts commands only from a client which knows its token. The token i
 1. Press the **pair** button in Home Assistant.
 2. **Press and hold the top button of the clock** until the Bluetooth icon blinks. The clock is paired within a few
    seconds, the status reports `Synced ...`.
+
+Change the language and the other settings after the pairing: storing a token resets the language to Chinese (seen on
+firmware `1.0.1_0067`). The UTC offset is reset as well, but written again by the sync.
 
 The ESP32 generates a random token and keeps it in flash. If you prefer to keep the token in your YAML (to reflash
 or replace the ESP32 without pairing again), generate one with `openssl rand -hex 16` and configure it as `token`
@@ -229,11 +232,14 @@ datetime:
 
 The clock has no night mode switch of its own: the night brightness applies from `night_start` to `night_end`.
 Like the apps, the night mode switch turns the night mode off by writing a window of one minute (00:00-00:01) and
-turns it on by writing the last window in use.
+turns it on by writing the last window in use. The same start and end applies the night brightness the whole day.
 
 The clock has 16 alarm slots. Configure the slots you want to use under `alarm_slots`, each entity is optional.
 An alarm without any day rings once. Setting the time of an empty slot creates an alarm which is off; turn it on with
 `enabled`. The `alarms` switch turns all alarms off without changing them.
+
+With `snooze` turned on, the display is split while the alarm rings: the left side of the top button snoozes for 10
+minutes, the right side stops the alarm. Without it both sides stop the alarm.
 
 The clock stores a single ringtone, which the apps download and upload. The `ringtone` text sensor shows its name;
 the signature of another ringtone is rejected by the clock unless its audio was uploaded. To install another ringtone

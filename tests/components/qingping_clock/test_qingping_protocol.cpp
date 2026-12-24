@@ -416,6 +416,8 @@ TEST(QingpingClockFirmware, RejectsOtherFrames) {
 
 TEST(QingpingClockStatus, NamesTheStatusCodes) {
   EXPECT_STREQ(status_to_string(STATUS_OK).data(), "OK");
+  EXPECT_STREQ(status_to_string(0x02).data(), "Unknown command");
+  EXPECT_STREQ(status_to_string(0x07).data(), "Invalid state");
   EXPECT_STREQ(status_to_string(STATUS_PAIRING_MODE_REQUIRED).data(), "Pairing mode required");
   EXPECT_STREQ(status_to_string(STATUS_NOT_PAIRED).data(), "Not paired");
   EXPECT_STREQ(status_to_string(0x03).data(), "Unknown status 0x03");

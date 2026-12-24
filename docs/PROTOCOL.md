@@ -122,6 +122,9 @@ Required on every connection before any other command. Without a valid authentic
 writes on GATT level (`ESP_GATTC_WRITE_CHAR_EVT`) but **silently drops the commands**: `01 02` is not answered and
 `05 09` does not change the time. ✔ (firmware `1.0.1_0130`)
 
+✔ The other read requests (`01 06`, `01 0d`) are not answered either and no live sensor data is pushed. Only plain GATT
+reads work without the authentication: the device name, the battery level and `0x000D`.
+
 ✔ The older firmware `1.0.1_0067` is more lax: before the authentication it already reads and **writes** the settings
 (`01 02`, `13 01`) and the alarms (`01 06`, `07 05`); the writes were confirmed by reading them back. The firmware
 version `01 0d` is refused with `07`. This component always authenticates first, which works on both.

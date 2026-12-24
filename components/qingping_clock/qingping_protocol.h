@@ -23,11 +23,11 @@ static constexpr uint8_t CMD_SET_TIME = 0x09;      // 05 09 <u32 LE UTC timestam
 // Acknowledgement status, last byte of 04 ff <cmd> 00 <status>
 static constexpr uint8_t STATUS_OK = 0x00;
 static constexpr uint8_t STATUS_TOKEN_MISMATCH = 0x01;
-static constexpr uint8_t STATUS_INVALID_STATE = 0x02;
+static constexpr uint8_t STATUS_UNKNOWN_COMMAND = 0x02;
 static constexpr uint8_t STATUS_PARAMETER_ERROR = 0x04;
 static constexpr uint8_t STATUS_INVALID_LENGTH = 0x05;
 static constexpr uint8_t STATUS_PAIRING_MODE_REQUIRED = 0x06;
-static constexpr uint8_t STATUS_FLASH_WRITE_ERROR = 0x07;
+static constexpr uint8_t STATUS_INVALID_STATE = 0x07;
 static constexpr uint8_t STATUS_NOT_PAIRED = 0x08;
 static constexpr uint8_t STATUS_BUSY = 0x09;
 
