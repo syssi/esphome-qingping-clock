@@ -198,6 +198,20 @@ The first byte counts the bytes which follow it. Captured answer of the test dev
 
 Works only after the authentication.
 
+### Preview the display brightness `02 03` ✔
+
+```
+→ 0x000B:  02 03 <level 0-10>
+← 0x000C:  04 ff 03 00 00
+```
+
+Sets the display brightness live, in 10 % steps (`00`: off, `0a`: 100 %). It does **not** change the stored settings
+(bytes 8 brightness, the night window): a following `01 02` returns the brightness bytes unchanged. The previewed
+brightness lasts only until the stored brightness is applied again: ✔ a tap on the clock (which wakes the backlight)
+brings it on at the stored brightness, not at the previewed one, and the clock's own day/night schedule overrides it
+too. ✔ Levels `00` to `0a` and even `0b`-`ff` are all acknowledged with `04 ff 03 00 00`. The apps use it for the
+brightness slider.
+
 ### Play the test tone `02 04` ✔
 
 ```

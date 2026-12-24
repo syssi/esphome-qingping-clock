@@ -19,6 +19,13 @@ CODEOWNERS = ["@syssi"]
 CONF_TIME_FORMAT = "time_format"
 CONF_TEMPERATURE_UNIT = "temperature_unit"
 CONF_LANGUAGE = "language"
+CONF_BRIGHTNESS_PREVIEW = "brightness_preview"
+
+ICON_BRIGHTNESS_PREVIEW = "mdi:brightness-6"
+
+# Momentary action, not a stored setting: selecting an option sets the display brightness live with 02 03 <level>.
+# 10 entries, 10 % to 100 %; option i (0-based) sends level i + 1 (brightness in 10 % steps, so 100 % is level 10).
+BRIGHTNESS_PREVIEW_OPTIONS = [f"{percent}%" for percent in range(10, 101, 10)]
 
 # Bit of the flags byte (byte 5 of the settings), options for the bit cleared and set
 FLAG_SELECTS = {
@@ -49,6 +56,7 @@ CONFIG_SCHEMA = QINGPING_CLOCK_COMPONENT_SCHEMA.extend(
             cv.Optional(key): _select_schema(icon)
             for key, (_, _, _, icon) in BYTE_SELECTS.items()
         },
+        cv.Optional(CONF_BRIGHTNESS_PREVIEW): _select_schema(ICON_BRIGHTNESS_PREVIEW),
     }
 )
 
@@ -86,3 +94,12 @@ async def to_code(config):
                     f"{parent_ref(var)}->publish_state(static_cast<size_t>({option}));"
                 ),
             )
+    # The brightness preview is a momentary action, not a stored setting: there is nothing to read back from the
+    # clock, so the select publishes the option it just sent (publish="after"). Option i sends level i + 1.
+    await selects(
+        CONF_BRIGHTNESS_PREVIEW,
+        None,
+        options=BRIGHTNESS_PREVIEW_OPTIONS,
+        apply="preview_brightness(index + 1)",
+        publish="after",
+    )

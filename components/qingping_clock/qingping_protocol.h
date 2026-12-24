@@ -43,6 +43,13 @@ static constexpr uint8_t CMD_TEST_TONE = 0x04;
 using TestToneFrame = std::array<uint8_t, 3>;
 TestToneFrame build_test_tone_frame(uint8_t volume);
 
+/// Written to the config characteristic (0x000B) to set the display brightness live without changing the stored
+/// settings: 02 03 <level>. The level is the brightness in 10 % steps (0-10, 0 turns the display off). The clock
+/// keeps the value until it dims by its own schedule, it is not persisted.
+static constexpr uint8_t CMD_PREVIEW_BRIGHTNESS = 0x03;
+using BrightnessPreviewFrame = std::array<uint8_t, 3>;
+BrightnessPreviewFrame build_brightness_preview_frame(uint8_t level);
+
 /// Written to the config characteristic (0x000B) to request the settings, answered on 0x000C with 13 02 ...
 static constexpr std::array<uint8_t, 2> CONFIG_REQUEST = {0x01, 0x02};
 

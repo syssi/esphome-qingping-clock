@@ -81,6 +81,8 @@ ConfigFrame build_config_frame(const uint8_t *config, size_t len, const ConfigPa
 
 TestToneFrame build_test_tone_frame(uint8_t volume) { return {0x02, CMD_TEST_TONE, volume}; }
 
+BrightnessPreviewFrame build_brightness_preview_frame(uint8_t level) { return {0x02, CMD_PREVIEW_BRIGHTNESS, level}; }
+
 bool config_field(const uint8_t *config, size_t len, size_t index, size_t width, bool little_endian, uint32_t *value) {
   if (!is_config_frame(config, len) || width == 0 || width > 4 || index + width > len)
     return false;

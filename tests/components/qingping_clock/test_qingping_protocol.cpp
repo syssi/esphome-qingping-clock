@@ -269,6 +269,13 @@ TEST(QingpingClockSound, BuildsTheTestToneFrame) {
   EXPECT_EQ(build_test_tone_frame(3), (TestToneFrame{0x02, 0x04, 0x03}));
 }
 
+TEST(QingpingClockBrightness, BuildsTheBrightnessPreviewFrame) {
+  // 02 03 <level>, the level is the brightness in 10 % steps (0-10)
+  EXPECT_EQ(build_brightness_preview_frame(0), (BrightnessPreviewFrame{0x02, 0x03, 0x00}));
+  EXPECT_EQ(build_brightness_preview_frame(1), (BrightnessPreviewFrame{0x02, 0x03, 0x01}));
+  EXPECT_EQ(build_brightness_preview_frame(10), (BrightnessPreviewFrame{0x02, 0x03, 0x0A}));
+}
+
 // Captured: the first and the last of the 6 packets answering 01 06, alarm 0 set to Sunday 20:09 and off
 static const std::vector<uint8_t> ALARMS_FIRST{0x11, 0x06, 0x00, 0x00, 0x14, 0x09, 0x40, 0x00, 0xff,
                                                0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
