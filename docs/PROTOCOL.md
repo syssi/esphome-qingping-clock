@@ -78,7 +78,7 @@ Byte 3 (`00`) is a fixed separator, the status is byte 4.
 | `07` | Flash write error | ◐ |
 | `08` | No token stored (`11 02`) | ✔ |
 | `08` | Alarm slot out of range (`07 05 10 ...`) | ✔ `1.0.1_0067` |
-| `09` | Busy (audio only) | ◐ |
+| `09` | Busy (audio only). Not seen on `1.0.1_0067`: `08 10` was answered with `00`, also right after connecting and when repeated | ◐ |
 | `ff` | `01 09` without a timestamp | ✔ `1.0.1_0067` |
 
 ## Commands
