@@ -257,10 +257,15 @@ firmware, ✔ `1.0.1_0067` acknowledges both variants with `00`.
 | 0 | ✔ 1: on, 0: off, `ff`: empty slot |
 | 1-2 | ✔ Hour and minute (`ff ff`: empty slot) |
 | 3 | ✔ Days: bit 0 Monday ... bit 6 Sunday (`40`: Sunday verified). ✔ 0: once, the clock turns the alarm off after it rang |
-| 4 | ◐ Snooze: 1 on |
+| 4 | ✔ Snooze: 1 on, 0 off (see below) |
 
 Captured with all slots empty: `11 06 00 ff ff ...`, with alarm 0 at Sunday 20:09 and off:
 `11 06 00 00 14 09 40 00 ff ff ff ff ff ff ff ff ff ff`.
+
+✔ Snooze (firmware `1.0.1_0067`): while an alarm with snooze rings, the display is split below the time. Pressing the
+left side of the top button snoozes for 10 minutes, the right side stops the alarm, also during the snooze. The snooze
+can be repeated. Without snooze the display is not split and both sides stop the alarm. An alarm which rings once stays
+on (byte 0) with its original time during the snooze, the clock turns it off when it is stopped.
 
 ### Set an alarm `07 05` ✔
 
