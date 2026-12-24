@@ -3,6 +3,10 @@
 Verified on a CGD1 of the Mi Home flavor (`cgllc.clock.dove`) with an ESP32 running ESPHome 2026.11 (ESP-IDF),
 December 2026.
 
+Most of this was verified on firmware `1.0.1_0130`. A second CGD1 on the older firmware `1.0.1_0067` behaves
+differently in two places, noted at the commands below: it stores a token without the pairing mode and answers the
+settings read before the authentication. The firmware version is read with `01 0d` (see below).
+
 Markers:
 - ✔ **verified:** tested on the device.
 - ◐ **adopted:** taken from other projects (see [Sources](#sources)), not verified on the device.
@@ -65,7 +69,7 @@ Byte 3 (`00`) is a fixed separator, the status is byte 4.
 | Status | Meaning | |
 |---|---|---|
 | `00` | OK | ✔ |
-| `01` | Token mismatch (`11 02`) | ◐ |
+| `01` | Token mismatch (`11 02`) | ✔ |
 | `02` | Invalid state | ◐ |
 | `04` | Parameter error | ◐ |
 | `05` | Token length is not 16 bytes (`11 01`) | ◐ |
@@ -88,9 +92,12 @@ The first byte of every command and answer is the number of bytes which follow i
 
 - The token is chosen by the client, e.g. 16 random bytes. It is not tied to the device, its MAC address or Mi Home.
 - The clock stores it in flash.
-- **Accepted only in pairing mode:** press and hold the top button of the clock until the Bluetooth icon blinks. The
-  clock accepted the token within seconds while the icon was blinking. Outside of the pairing mode (or after a short
-  press) the clock answers `06`.
+- **Accepted only in pairing mode (firmware `1.0.1_0130`):** press and hold the top button of the clock until the
+  Bluetooth icon blinks. The clock accepted the token within seconds while the icon was blinking. Outside of the
+  pairing mode (or after a short press) the clock answers `06`. ✔
+- ✔ **The older firmware `1.0.1_0067` stores the token without the pairing mode:** `11 01` is answered `00` right
+  away, no button press needed. The pairing mode and the `06` answer were added in a later firmware. A component
+  which pairs should still enter the pairing mode and retry on `06`, which works on both.
 - A clock which was only paired with Mi Home had no token stored (`08` on `11 02`).
 - ✔ `11 02` with the same token follows immediately, on the same connection.
 - ◐ Whether `11 01` replaces an existing token is unknown.
@@ -104,7 +111,11 @@ The first byte of every command and answer is the number of bytes which follow i
 
 Required on every connection before any other command. Without a valid authentication the clock acknowledges the
 writes on GATT level (`ESP_GATTC_WRITE_CHAR_EVT`) but **silently drops the commands**: `01 02` is not answered and
-`05 09` does not change the time.
+`05 09` does not change the time. ✔ (firmware `1.0.1_0130`)
+
+✔ The older firmware `1.0.1_0067` is more lax: it answers the settings read `01 02` even before the authentication
+(and stores a token without the pairing mode, see above). Authentication is still required for the writes that
+change the clock, so this component always authenticates first; the older firmware only skips some of the checks.
 
 ### Set time and date `05 09` ✔
 
