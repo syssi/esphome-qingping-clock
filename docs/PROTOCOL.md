@@ -6,6 +6,7 @@ December 2026.
 Most of this was verified on firmware `1.0.1_0130`. A second CGD1 on the older firmware `1.0.1_0067` behaves
 differently in two places, noted at the commands below: it stores a token without the pairing mode and accepts reads
 and writes of the settings and alarms before the authentication. The firmware version is read with `01 0d` (see below).
+After an update to `1.0.1_0130` the second clock behaves like the first one.
 
 Markers:
 - ✔ **verified:** tested on the device.
@@ -106,10 +107,16 @@ e.g. `13 01` or `07 05 00` without the remaining bytes).
   which pairs should still enter the pairing mode and retry on `06`, which works on both.
 - A clock which was only paired with Mi Home had no token stored (`08` on `11 02`).
 - ✔ `11 02` with the same token follows immediately, on the same connection.
-- ✔ `11 01` replaces an existing token (firmware `1.0.1_0067`): afterwards the previous token is answered with `01`.
+- ✔ `11 01` replaces an existing token (both firmware versions, `1.0.1_0130` in pairing mode only): afterwards the
+  previous token is answered with `01` (firmware `1.0.1_0067`).
 - ✔ **`11 01` resets some settings** (firmware `1.0.1_0067`), even if the token is the one already stored: the language
   to Chinese (byte 5: `01` → `00`) and the UTC offset to +08:00 (byte 6: `50`). Bytes 14-15 read `ff ff` afterwards,
-  the other settings were kept. Write the settings again after the pairing.
+  the other settings were kept. Write the settings again after the pairing. Firmware `1.0.1_0130` kept all settings when
+  the same token was stored again.
+- ✔ Entering the pairing mode closes an open connection (firmware `1.0.1_0130`): connect again and repeat `11 01`. The
+  MiBeacon advertisement then starts with `30 5a` instead of `30 58` and ends with `28 01 00` instead of `08`.
+- After the update from `1.0.1_0067` to `1.0.1_0130` with the app the clock answered the previous token with `01`, it had
+  to be paired again.
 
 ### Authentication `11 02` ✔
 

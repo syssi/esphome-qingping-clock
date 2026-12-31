@@ -87,8 +87,11 @@ The clock accepts commands only from a client which knows its token. The token i
 2. **Press and hold the top button of the clock** until the Bluetooth icon blinks. The clock is paired within a few
    seconds, the status reports `Synced ...`.
 
-Change the language and the other settings after the pairing: storing a token resets the language to Chinese (seen on
-firmware `1.0.1_0067`). The UTC offset is reset as well, but written again by the sync.
+Firmware `1.0.1_0067` only: change the language after the pairing, storing a token resets it to Chinese. The UTC offset is
+reset as well, but written again by the sync. Firmware `1.0.1_0130` keeps both.
+
+An update of the firmware with the app may replace the token of the clock: if the status reports `Token mismatch`
+afterwards, pair the clock again.
 
 The ESP32 generates a random token and keeps it in flash. If you prefer to keep the token in your YAML (to reflash
 or replace the ESP32 without pairing again), generate one with `openssl rand -hex 16` and configure it as `token`
